@@ -311,6 +311,8 @@ export default function Ring() {
   const [notifOff, setNotifOff] = useState(false);
   const [comeback, setComeback] = useState<Comeback>(() => pickComeback(lastComeback));
   const snoozeIds = useRef<string[]>([]);
+  // Bumped whenever the pending snooze is abandoned (dismiss / ring again), so a late scheduling result gets cancelled.
+  const snoozeRun = useRef(0);
 
   /** Enter a ringing stage. Every snooze screen gets a fresh random comeback, never the same twice in a row (persisted). */
   const enter = (next: Stage, prevComeback: string | null) => {
@@ -338,6 +340,7 @@ export default function Ring() {
   }
 
   const ringAgain = () => {
+    snoozeRun.current += 1;
     cancelIds(snoozeIds.current);
     snoozeIds.current = [];
     enter(Math.min(3, stage + 1) as Stage, comeback);
@@ -411,13 +414,16 @@ export default function Ring() {
     setUntil(Date.now() + SNOOZE_MINUTES * 60_000);
     setNotifOff(false);
     setPhase('snoozed');
+    const run = snoozeRun.current;
     const id = await scheduleSnooze(alarm, next).catch(() => null);
-    if (id) snoozeIds.current.push(id);
+    if (id && snoozeRun.current !== run) cancelIds([id]); // dismissed (or rang again) while this was still being scheduled
+    else if (id) snoozeIds.current.push(id);
     else if (Platform.OS !== 'web') setNotifOff((await getPermissionState().catch(() => null))?.state !== 'granted');
   };
 
   const dismiss = () => {
     player.pause();
+    snoozeRun.current += 1;
     cancelIds(snoozeIds.current);
     snoozeIds.current = [];
     if (router.canGoBack()) router.back();
