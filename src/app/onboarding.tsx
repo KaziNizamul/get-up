@@ -79,11 +79,20 @@ export default function Onboarding() {
   const { alarms, getAlarm, upsertAlarm, updateAlarm } = useAlarms();
 
   // Draft alarm: the one passed in, an unfinished one, or a fresh one.
+  // The alarm id is pinned once at mount. This screen stays mounted under the setup modal, and Save flips
+  // `configured` to true; looking the alarm up again by "first unfinished alarm" would then find nothing and
+  // re-save this stale draft (same id) over the saved alarm, wiping it (QA issue #1).
   const [draft] = useState(() => newAlarm('dad'));
-  const existing = params.alarmId ? getAlarm(params.alarmId) : alarms.find((a) => !a.configured);
+  const [alarmId] = useState(() => (params.alarmId && getAlarm(params.alarmId) ? params.alarmId : (alarms.find((a) => !a.configured)?.id ?? draft.id)));
+  const existing = getAlarm(alarmId);
   const alarm = existing ?? draft;
+  const draftSaved = useRef(false);
   useEffect(() => {
-    if (!existing) upsertAlarm(draft);
+    // Create the draft in the store at most once, and only if the pinned alarm doesn't exist yet.
+    if (!existing && !draftSaved.current) {
+      draftSaved.current = true;
+      upsertAlarm(draft);
+    }
   }, [existing, draft, upsertAlarm]);
 
   const update = (patch: Partial<Alarm> | ((a: Alarm) => Partial<Alarm>)) => updateAlarm(alarm.id, patch);
