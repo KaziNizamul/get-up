@@ -241,6 +241,17 @@ function Caption({ stage, tone, time, count, rm }: { stage: Stage; tone: Tone; t
 }
 
 /** Snooze 3 name tag: "(LOVES U ❤️)" only fits short names (4 chars or fewer); longer names get just the heart. */
+/**
+ * Font size for the full snooze 3 tag "NAME (LOVES U ❤️)" (names ≤4 chars) so it stays on one line inside the 134pt tag
+ * (128pt between the 3pt borders, padding 1/0). iOS also shrinks via adjustsFontSizeToFit; react-native-web can't, so size it here.
+ * Archivo Black advances at 12px, measured in Chrome: "DAD (LOVES U ❤️)" = 117.7, "MAMA (LOVES U ❤️)" = 131.6, suffix = 90.25.
+ */
+const TAG3_W: [RegExp, number][] = [[/I/, 4.67], [/W/, 12], [/M/, 11.33], [/[GHKNOQU]/, 10], [/[ABCDRVXY]/, 9.34], [/[EPSTZ]/, 8.67], [/[FJL0-9]/, 8]];
+function tag3Size(label: string) {
+  const w = [...label.toUpperCase()].reduce((t, ch) => t + (TAG3_W.find(([re]) => re.test(ch))?.[1] ?? 9), 0);
+  return Math.min(12, Math.floor(((12 * 126) / (w + 90.25)) * 2) / 2);
+}
+
 function nameTag3(label: string) {
   const L = label.toUpperCase();
   return label.length <= 4 ? `${L} (LOVES U ❤️)` : `${L} ❤️`;
@@ -742,10 +753,14 @@ export default function Ring() {
               hardShadow(3, 3, C.ink),
             ]}
           >
-            {/* Snooze 3, short names (≤4 chars): the full "NAME (LOVES U ❤️)" fits at 12pt with padding 1/0, so never ellipsize it. */}
+            {/* One line for every name. Snooze 3 short names (≤4 chars) get "NAME (LOVES U ❤️)": padding 1/0 keeps "DAD (LOVES U ❤️)" whole at 12pt,
+                and wider 4-char names (MAMA, NANA) shrink to fit instead of wrapping. Long names keep the tail ellipsis. */}
             <Text
-              {...(stage === 3 && label.length <= 4 ? {} : { numberOfLines: 1, ellipsizeMode: 'tail' as const, adjustsFontSizeToFit: true, minimumFontScale: 0.8 })}
-              style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}
+              numberOfLines={1}
+              ellipsizeMode="tail"
+              adjustsFontSizeToFit
+              minimumFontScale={stage === 3 ? 0.7 : 0.8}
+              style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : stage === 3 && label.length <= 4 ? tag3Size(label) : 12, color: '#fff' }}
             >
               {stage < 3 ? `${label.toUpperCase()} 🔊` : nameTag3(label)}
             </Text>
