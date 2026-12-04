@@ -5,7 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { PRESETS, type PresetVoice } from '@/lib/presets';
 import { C, F, hardShadow } from '@/lib/theme';
 import type { PresetId } from '@/lib/types';
-import { usePreview } from '@/lib/usePreview';
+import { formatClock, usePreview } from '@/lib/usePreview';
 import { ND } from '@/lib/useReduceMotion';
 
 import { CheckIcon, PauseIcon, PlayIcon, XIcon } from './Icons';
@@ -90,7 +90,7 @@ function PresetRow({
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
             <MiniWave levels={levels} color={C.pink} w={2.5} gap={1.8} h={12} />
             <Text style={{ fontSize: 11, fontWeight: '700', color: C.pinkText }}>
-              {PREVIEW_TONE} take · 0:{String(Math.floor(time)).padStart(2, '0')}
+              {PREVIEW_TONE} take · {formatClock(time)}
             </Text>
           </View>
         ) : (
