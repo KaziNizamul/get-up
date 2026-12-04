@@ -191,6 +191,7 @@ export default function Onboarding() {
   const pickWho = (who: PickerWho) => update({ who, label: who === 'guardian' && alarm.who === 'guardian' ? alarm.label : WHO_LABEL[who] });
 
   const applyPreset = (id: Alarm['presetId']) => {
+    if (recTone) return; // never write a take on top of a preset choice
     const p = presetById(id);
     // Picking a preset fills all three slots: drop any recorded takes.
     TONES.forEach((t) => alarm.takes[t] && deleteTake(alarm.takes[t]!));
@@ -219,8 +220,10 @@ export default function Onboarding() {
               if (!TONES.some((t) => alarm.takes[t])) update({ presetChosen: true });
               goNext();
             }}
+            disabled={!!recTone}
             accessibilityRole="button"
-            style={{ minWidth: 60, height: 44, alignItems: 'flex-end', justifyContent: 'center' }}
+            accessibilityState={{ disabled: !!recTone }}
+            style={{ minWidth: 60, height: 44, alignItems: 'flex-end', justifyContent: 'center', opacity: recTone ? 0.4 : 1 }}
           >
             <Text style={{ fontSize: 17, fontWeight: '600', color: C.ink }}>Skip</Text>
           </Pressable>
@@ -320,9 +323,11 @@ export default function Onboarding() {
             setSheetKey((k) => k + 1);
             setSheet(true);
           }}
+          disabled={!!recTone}
           accessibilityRole="button"
+          accessibilityState={{ disabled: !!recTone }}
           accessibilityLabel={`No one around? Use a preset. Current preset: ${preset.name}`}
-          style={{ marginTop: 8, height: 50, backgroundColor: '#fff', borderWidth: 2.5, borderColor: C.ink, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 }}
+          style={{ marginTop: 8, opacity: recTone ? 0.5 : 1, height: 50, backgroundColor: '#fff', borderWidth: 2.5, borderColor: C.ink, borderRadius: 16, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, gap: 10 }}
         >
           <Text style={{ fontSize: 24 }}>🎭</Text>
           <View style={{ flex: 1 }}>
