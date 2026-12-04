@@ -151,13 +151,6 @@ jobs:
           echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
           "$HOME/.maestro/bin/maestro" --version
 
-      - name: Start fallback screen recording
-        run: |
-          mkdir -p artifacts
-          nohup xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec=h264 --force artifacts/sim-screen.mp4 > artifacts/recordVideo.log 2>&1 &
-          echo $! > recordVideo.pid
-          sleep 3
-
       - name: Maestro test
         timeout-minutes: 30
         run: |
@@ -165,15 +158,6 @@ jobs:
             --format junit --output report.xml \
             --test-output-dir artifacts \
             --debug-output artifacts/debug
-
-      - name: Stop screen recording
-        if: always()
-        run: |
-          if [ -f recordVideo.pid ]; then
-            kill -INT "$(cat recordVideo.pid)" || true
-            sleep 5
-          fi
-          ls -la artifacts || true
 
       - name: Collect logs and list artifacts
         if: always()
@@ -195,11 +179,14 @@ jobs:
           if-no-files-found: warn
           retention-days: 30
 
-      - name: Upload simulator screen recording
+      # The flow records the whole run itself (startRecording/stopRecording in 00_full_run.yaml, finalized by
+      # onFlowComplete). A parallel `simctl io recordVideo` would make Maestro's startRecording fail, since the
+      # simulator allows only one recording at a time, so the video is uploaded on its own here instead.
+      - name: Upload run video
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
-          name: sim-screen-recording
-          path: artifacts/sim-screen.mp4
+          name: run-video
+          path: artifacts/**/full_run.mp4
           if-no-files-found: warn
           retention-days: 30
