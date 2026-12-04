@@ -151,7 +151,7 @@ function AlarmCard({ a }: { a: Alarm }) {
   );
 }
 
-/** Dev-only: trigger the ringing flow without waiting for the alarm. Stripped from production bundles (SHOW_DEV). */
+/** Dev-only: trigger the ringing flow without waiting for the alarm. Rendered only when SHOW_DEV is true (dev and E2E builds); gated off, not stripped, in production. */
 function DevTools({ a }: { a: Alarm }) {
   const { resetAll } = useAlarms();
   const ring = (snooze: number) => router.push({ pathname: '/ring', params: { alarmId: a.id, snooze: String(snooze) } });
