@@ -46,66 +46,73 @@ function PresetRow({
   onPreview: () => void;
 }) {
   const [levels] = useState(() => barShape(12, 11, 1, true));
+  // The select area and the preview button are SIBLING Pressables (not nested), so VoiceOver and Maestro
+  // can reach both. The preview button is overlaid where it used to sit, so the row looks the same.
   return (
-    <Pressable
-      onPress={onSelect}
-      accessibilityRole="radio"
-      accessibilityState={{ selected, checked: selected }}
-      accessibilityLabel={`${p.name}, ${p.role}. ${p.vibe}`}
-      style={[
-        {
-          height: 68,
-          borderRadius: 18,
-          borderWidth: 2.5,
-          borderColor: selected ? C.pink : C.ink,
-          backgroundColor: selected ? C.recLive : C.paper,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: 8,
-          paddingHorizontal: 8,
-          marginBottom: 4,
-        },
-        selected || previewing ? hardShadow(4, 4) : hardShadow(2, 2),
-      ]}
-    >
-      <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFE9A8', borderWidth: 2.5, borderColor: C.ink, overflow: 'hidden', alignItems: 'center' }}>
-        <View style={{ marginTop: 1 }}>
-          <ParentAvatar who={p.who} mood={p.mood} size={48} />
-        </View>
-      </View>
-      <View style={{ flex: 1, minWidth: 0 }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <Text style={{ fontSize: 15.5, fontWeight: '800', color: C.ink }}>{p.name}</Text>
-          <Text style={{ fontSize: 11, fontWeight: '700', opacity: 0.55, color: C.ink }}>{p.role}</Text>
-          {selected ? (
-            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, borderRadius: 999, borderWidth: 2, borderColor: C.ink, backgroundColor: C.lime, paddingHorizontal: 7 }}>
-              <CheckIcon size={10} />
-              <Text style={{ fontSize: 10, fontWeight: '800', color: C.ink }}>SELECTED</Text>
-            </View>
-          ) : previewing ? (
-            <Chip text="Previewing" bg={C.pink} height={18} fontSize={10} style={{ paddingHorizontal: 7 }} />
-          ) : null}
-        </View>
-        {previewing ? (
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
-            <MiniWave levels={levels} color={C.pink} w={2.5} gap={1.8} h={12} />
-            <Text style={{ fontSize: 11, fontWeight: '700', color: C.pinkText }}>
-              {PREVIEW_TONE} take · {formatClock(time)}
-            </Text>
-          </View>
-        ) : (
-          <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '500', lineHeight: 14, marginTop: 1, color: C.inkSoft }}>
-            {p.vibe}
-          </Text>
-        )}
-        <TonePips />
-      </View>
+    <View style={{ marginBottom: 4 }}>
       <Pressable
+        testID={`preset-row-${p.id}`}
+        onPress={onSelect}
+        accessibilityRole="radio"
+        accessibilityState={{ selected, checked: selected }}
+        accessibilityLabel={`${p.name}, ${p.role}. ${p.vibe}`}
+        style={[
+          {
+            height: 68,
+            borderRadius: 18,
+            borderWidth: 2.5,
+            borderColor: selected ? C.pink : C.ink,
+            backgroundColor: selected ? C.recLive : C.paper,
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 8,
+            paddingHorizontal: 8,
+          },
+          selected || previewing ? hardShadow(4, 4) : hardShadow(2, 2),
+        ]}
+      >
+        <View style={{ width: 52, height: 52, borderRadius: 26, backgroundColor: '#FFE9A8', borderWidth: 2.5, borderColor: C.ink, overflow: 'hidden', alignItems: 'center' }}>
+          <View style={{ marginTop: 1 }}>
+            <ParentAvatar who={p.who} mood={p.mood} size={48} />
+          </View>
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <Text style={{ fontSize: 15.5, fontWeight: '800', color: C.ink }}>{p.name}</Text>
+            <Text style={{ fontSize: 11, fontWeight: '700', opacity: 0.55, color: C.ink }}>{p.role}</Text>
+            {selected ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 3, height: 18, borderRadius: 999, borderWidth: 2, borderColor: C.ink, backgroundColor: C.lime, paddingHorizontal: 7 }}>
+                <CheckIcon size={10} />
+                <Text style={{ fontSize: 10, fontWeight: '800', color: C.ink }}>SELECTED</Text>
+              </View>
+            ) : previewing ? (
+              <Chip text="Previewing" bg={C.pink} height={18} fontSize={10} style={{ paddingHorizontal: 7 }} />
+            ) : null}
+          </View>
+          {previewing ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, marginTop: 2 }}>
+              <MiniWave levels={levels} color={C.pink} w={2.5} gap={1.8} h={12} />
+              <Text style={{ fontSize: 11, fontWeight: '700', color: C.pinkText }}>
+                {PREVIEW_TONE} take · {formatClock(time)}
+              </Text>
+            </View>
+          ) : (
+            <Text numberOfLines={1} style={{ fontSize: 11.5, fontWeight: '500', lineHeight: 14, marginTop: 1, color: C.inkSoft }}>
+              {p.vibe}
+            </Text>
+          )}
+          <TonePips />
+        </View>
+        {/* space kept for the overlaid preview button */}
+        <View style={{ width: 44, height: 44 }} />
+      </Pressable>
+      <Pressable
+        testID={`preset-preview-${p.id}`}
         onPress={onPreview}
         accessibilityRole="button"
         accessibilityLabel={previewing ? 'Pause preview' : `Preview ${p.name}`}
         style={[
-          { width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
+          { position: 'absolute', right: 10.5, top: 12, width: 44, height: 44, borderRadius: 22, borderWidth: 2.5, borderColor: C.ink, alignItems: 'center', justifyContent: 'center' },
           previewing
             ? { backgroundColor: C.ink, ...(reduceMotion ? {} : { boxShadow: '0px 0px 0px 5px rgba(255,46,136,0.38)' }) }
             : { backgroundColor: C.lime, paddingLeft: 2 },
@@ -113,7 +120,7 @@ function PresetRow({
       >
         {previewing ? <PauseIcon color="#fff" size={16} /> : <PlayIcon size={16} />}
       </Pressable>
-    </Pressable>
+    </View>
   );
 }
 
@@ -221,6 +228,7 @@ export function PresetSheet({
           </ScrollView>
           <View style={{ borderTopWidth: 2.5, borderColor: C.ink, backgroundColor: C.cream, paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 16) }}>
             <NeoButton
+              testID="preset-use-voice"
               label="Use this voice"
               accessibilityLabel={`Use ${chosen.name}’s voice`}
               onPress={() => {

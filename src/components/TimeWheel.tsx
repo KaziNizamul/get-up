@@ -17,10 +17,11 @@ type ColProps = {
   onChange: (i: number) => void;
   width: number;
   a11yLabel: string;
+  testID?: string;
 };
 
 /** One snapping wheel column (custom so two fit side by side and it renders on web too). */
-function WheelColumn({ values, index, onChange, width, a11yLabel }: ColProps) {
+function WheelColumn({ values, index, onChange, width, a11yLabel, testID }: ColProps) {
   const ref = useRef<ScrollViewInstance>(null);
   const [live, setLive] = useState(index);
   const settle = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -62,6 +63,7 @@ function WheelColumn({ values, index, onChange, width, a11yLabel }: ColProps) {
 
   return (
     <View
+      testID={testID}
       style={{ width, height: ITEM * VISIBLE }}
       accessible
       accessibilityRole="adjustable"
@@ -122,6 +124,7 @@ export function TimeWheel({ label, emoji, value, onChange, width = 171 }: { labe
   const aIdx = t.ampm === 'AM' ? 0 : 1;
   const inner = width - 20;
   const colW = Math.floor((inner - 12) / 3.1);
+  const idBase = `wheel-${label === 'Wake up' ? 'wake' : label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
   const set = (h: number, m: number, a: number) => onChange(from12(h + 1, m * 5, AMPM[a] as 'AM' | 'PM'));
 
   return (
@@ -131,12 +134,12 @@ export function TimeWheel({ label, emoji, value, onChange, width = 171 }: { labe
       </Text>
       <View style={{ position: 'absolute', left: 10, right: 10, top: 88, height: 32, borderRadius: 9, backgroundColor: C.wheelBand }} />
       <View style={{ position: 'absolute', left: 10, right: 10, top: 39, flexDirection: 'row', justifyContent: 'center' }}>
-        <WheelColumn values={HOURS} index={hIdx} onChange={(i) => set(i, mIdx, aIdx)} width={colW} a11yLabel={`${label} hour`} />
+        <WheelColumn values={HOURS} index={hIdx} onChange={(i) => set(i, mIdx, aIdx)} width={colW} a11yLabel={`${label} hour`} testID={`${idBase}-hour`} />
         <View style={{ width: 12, height: ITEM * VISIBLE, alignItems: 'center', justifyContent: 'center' }}>
           <Text style={{ fontSize: 20, fontWeight: '700', color: C.ink }}>:</Text>
         </View>
-        <WheelColumn values={MINS} index={mIdx} onChange={(i) => set(hIdx, i, aIdx)} width={colW} a11yLabel={`${label} minutes`} />
-        <WheelColumn values={AMPM} index={aIdx} onChange={(i) => set(hIdx, mIdx, i)} width={colW - 4} a11yLabel={`${label} AM or PM`} />
+        <WheelColumn values={MINS} index={mIdx} onChange={(i) => set(hIdx, i, aIdx)} width={colW} a11yLabel={`${label} minutes`} testID={`${idBase}-minute`} />
+        <WheelColumn values={AMPM} index={aIdx} onChange={(i) => set(hIdx, mIdx, i)} width={colW - 4} a11yLabel={`${label} AM or PM`} testID={`${idBase}-ampm`} />
       </View>
     </Card>
   );

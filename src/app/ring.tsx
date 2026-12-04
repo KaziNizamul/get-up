@@ -25,6 +25,7 @@ import { C, F, hardShadow } from '@/lib/theme';
 import { addMinutes, clockText, dateChip, SNOOZE_MINUTES } from '@/lib/time';
 import type { Alarm, Mood, Stage, Tone } from '@/lib/types';
 import { ND, useReduceMotion } from '@/lib/useReduceMotion';
+import { SHOW_DEV } from '@/lib/e2e';
 
 const DW = 393;
 const DH = 852;
@@ -258,7 +259,7 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
   const base: ViewStyle = { height: 68, borderWidth: 2.5, borderColor: C.ink, borderRadius: 18, alignItems: 'center', justifyContent: 'center' };
   return (
     <View style={[abs({ left: 20, top: 708, width: 353, height: 68, flexDirection: 'row', gap: 12, zIndex: 45 }), style]}>
-      <Pressable onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint="Snoozes the alarm. It will ring again soon." style={{ flex: 1 }}>
+      <Pressable testID="ring-snooze" onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint="Snoozes the alarm. It will ring again soon." style={{ flex: 1 }}>
         {({ pressed }) => (
           <View style={[base, { backgroundColor: '#fff' }, pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : hardShadow(3, 3)]}>
             <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink, lineHeight: 22 }}>Snooze</Text>
@@ -267,9 +268,11 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
         )}
       </Pressable>
       <Pressable
+        testID="ring-dismiss"
         onPress={onDismiss}
         accessibilityRole="button"
         accessibilityLabel={stage === 0 ? "I'm Up" : 'Stop alarm'}
+        accessibilityValue={stage === 0 ? undefined : { text: comeback }}
         accessibilityHint={stage === 0 ? 'Stops the alarm' : undefined}
         style={{ flex: 1.25 }}
       >
@@ -459,8 +462,8 @@ function Snoozed({ alarm, count, until, notifOff, onRingNow, onDismiss }: { alar
           </View>
         </View>
 
-        {__DEV__ && (
-          <Pressable onPress={onRingNow} accessibilityRole="button" style={abs({ left: 20, top: 674, width: 353, height: 30, alignItems: 'center', justifyContent: 'center', zIndex: 5 })}>
+        {SHOW_DEV && (
+          <Pressable testID="snoozed-ring-again" onPress={onRingNow} accessibilityRole="button" style={abs({ left: 20, top: 674, width: 353, height: 30, alignItems: 'center', justifyContent: 'center', zIndex: 5 })}>
             <Text style={{ fontWeight: '800', color: C.pinkText, fontSize: 12 }}>DEV: ring again now</Text>
           </Pressable>
         )}
@@ -468,6 +471,7 @@ function Snoozed({ alarm, count, until, notifOff, onRingNow, onDismiss }: { alar
 
       <View style={{ position: 'absolute', left: offX + 20 * s, top: btnTop, width: 353 * s, height: btnH, zIndex: 45 }}>
         <Pressable
+          testID="snoozed-dismiss"
           onPress={onDismiss}
           accessibilityRole="button"
           accessibilityLabel="Actually, I'm up. Stops the alarm."
@@ -656,10 +660,10 @@ export default function Ring() {
             <HazardTape animate={!rm} style={abs({ left: -40, top: 220, transform: [{ rotate: '-7deg' }] })} />
             <HazardTape animate={!rm} style={abs({ left: -40, top: 286, transform: [{ rotate: '5deg' }] })} />
             {/* Snooze 3 keeps the status badge + date pill (v5) */}
-            <View style={abs({ left: 20, top: 60, height: 28, borderRadius: 999, borderWidth: 2, borderColor: '#000', backgroundColor: '#000', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
+            <View testID="ring-status-badge" style={abs({ left: 20, top: 60, height: 28, borderRadius: 999, borderWidth: 2, borderColor: '#000', backgroundColor: '#000', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
               <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: C.hazard }}>{count > 3 ? `SNOOZE ${count}` : 'SNOOZE 3 / 3'}</Text>
             </View>
-            <View style={abs({ right: 20, top: 62, height: 26, borderRadius: 14, borderWidth: 2, borderColor: '#000', backgroundColor: '#fff', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
+            <View testID="ring-date-pill" style={abs({ right: 20, top: 62, height: 26, borderRadius: 14, borderWidth: 2, borderColor: '#000', backgroundColor: '#fff', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
               <Text style={{ fontSize: 14, fontWeight: '800', color: '#000' }}>{dateChip()}</Text>
             </View>
           </>
@@ -747,6 +751,7 @@ export default function Ring() {
         {/* caption card */}
         <Animated.View
           style={[abs({ left: 20, top: stage === 3 ? 400 : 397, width: 353, height: stage === 3 ? 88 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
+          testID="ring-caption"
           accessible
           accessibilityLabel={captionLabel(tone, stage, time, count)}
         >

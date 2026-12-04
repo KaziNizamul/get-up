@@ -56,13 +56,13 @@ export default function Setup() {
       <Dots color={C.ink} opacity={0.07} size={20} r={2.2} />
       {/* nav bar */}
       <View style={{ paddingTop: insets.top > 30 ? insets.top + 2 : 12, height: (insets.top > 30 ? insets.top + 2 : 12) + 44, flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8 }}>
-        <Pressable onPress={close} accessibilityRole="button" style={{ minWidth: 70, height: 44, justifyContent: 'center', alignItems: 'center' }}>
+        <Pressable testID="setup-cancel" onPress={close} accessibilityRole="button" style={{ minWidth: 70, height: 44, justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ fontSize: 17, fontWeight: '500', color: C.pinkText }}>Cancel</Text>
         </Pressable>
         <Text accessibilityRole="header" style={{ flex: 1, textAlign: 'center', fontSize: 17, fontWeight: '700', color: C.ink }}>
           {isNew ? 'New alarm' : 'Edit alarm'}
         </Text>
-        <Pressable onPress={save} disabled={saving} accessibilityRole="button" style={{ minWidth: 70, height: 44, justifyContent: 'center', alignItems: 'center' }}>
+        <Pressable testID="setup-save" onPress={save} disabled={saving} accessibilityRole="button" style={{ minWidth: 70, height: 44, justifyContent: 'center', alignItems: 'center' }}>
           <Text style={{ fontSize: 17, fontWeight: '800', color: C.pinkText, opacity: saving ? 0.4 : 1 }}>Save</Text>
         </Pressable>
       </View>

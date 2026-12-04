@@ -42,6 +42,7 @@ function downsample(levels: number[], n = 18) {
 function AvatarChip({ who, label, selected, onPress }: { who: PickerWho; label: string; selected: boolean; onPress: () => void }) {
   return (
     <Pressable
+      testID={`avatar-${who}`}
       onPress={onPress}
       accessibilityRole="radio"
       accessibilityState={{ selected, checked: selected }}
@@ -337,7 +338,7 @@ export default function Onboarding() {
           <Chevron size={18} />
         </Pressable>
 
-        <NeoButton label="Set the alarm →" onPress={goNext} disabled={!!recTone} style={{ marginTop: 10 }} />
+        <NeoButton testID="onboarding-next" label="Set the alarm →" onPress={goNext} disabled={!!recTone} style={{ marginTop: 10 }} />
         {Platform.OS === 'web' && <Text style={{ marginTop: 8, fontSize: 11, opacity: 0.5, color: C.ink }}>Web preview: recordings are not saved.</Text>}
       </ScrollView>
 

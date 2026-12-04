@@ -74,6 +74,7 @@ export function ToneRecorderRow({ tone, who, state, ms, levels, presetName, play
               {state === 'recorded' ? `${fmt(ms)} ✓ saved` : 'stand-in'}
             </Text>
             <Pressable
+              testID={`tone-${tone}-rerecord`}
               onPress={onMic}
               disabled={disabled}
               hitSlop={{ top: 14, bottom: 14, left: 8, right: 8 }}
@@ -95,6 +96,7 @@ export function ToneRecorderRow({ tone, who, state, ms, levels, presetName, play
       </View>
       {filled && (
         <Pressable
+          testID={`tone-${tone}-play`}
           onPress={onPlay}
           disabled={disabled}
           accessibilityRole="button"
@@ -106,6 +108,7 @@ export function ToneRecorderRow({ tone, who, state, ms, levels, presetName, play
       )}
       {live && (
         <Pressable
+          testID={`tone-${tone}-stop`}
           onPress={onStop}
           accessibilityRole="button"
           accessibilityLabel={`Stop recording ${name} take`}
@@ -119,6 +122,7 @@ export function ToneRecorderRow({ tone, who, state, ms, levels, presetName, play
       )}
       {empty && (
         <Pressable
+          testID={`tone-${tone}-record`}
           onPress={onMic}
           disabled={disabled}
           accessibilityRole="button"

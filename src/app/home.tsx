@@ -14,6 +14,7 @@ import { C, F, hardShadow } from '@/lib/theme';
 import { clockText, to12 } from '@/lib/time';
 import { TONES, type Alarm } from '@/lib/types';
 import { useNotificationPermission } from '@/lib/useNotificationPermission';
+import { SHOW_DEV } from '@/lib/e2e';
 
 function voiceSummary(a: Alarm) {
   const rec = TONES.filter((t) => a.takes[t]).length;
@@ -120,9 +121,10 @@ function AlarmCard({ a }: { a: Alarm }) {
         <Chip text={a.escalation.join(' → ')} height={24} fontSize={10.5} />
       </View>
       <View style={{ flexDirection: 'row', gap: 10, marginTop: 12 }}>
-        <NeoButton label="Edit" font="ui" bg="#fff" height={44} style={{ flex: 1 }} labelStyle={{ fontSize: 16 }} onPress={() => router.push({ pathname: '/setup', params: { alarmId: a.id } })} />
-        <NeoButton label="Voices" font="ui" bg="#fff" height={44} style={{ flex: 1 }} labelStyle={{ fontSize: 16 }} onPress={() => router.push({ pathname: '/onboarding', params: { alarmId: a.id } })} />
+        <NeoButton testID={`home-edit-${a.id}`} label="Edit" font="ui" bg="#fff" height={44} style={{ flex: 1 }} labelStyle={{ fontSize: 16 }} onPress={() => router.push({ pathname: '/setup', params: { alarmId: a.id } })} />
+        <NeoButton testID={`home-voices-${a.id}`} label="Voices" font="ui" bg="#fff" height={44} style={{ flex: 1 }} labelStyle={{ fontSize: 16 }} onPress={() => router.push({ pathname: '/onboarding', params: { alarmId: a.id } })} />
         <NeoButton
+          testID={`home-delete-${a.id}`}
           label="Delete"
           font="ui"
           bg="#fff"
@@ -149,7 +151,7 @@ function AlarmCard({ a }: { a: Alarm }) {
   );
 }
 
-/** Dev-only: trigger the ringing flow without waiting for the alarm. Stripped from production bundles (__DEV__). */
+/** Dev-only: trigger the ringing flow without waiting for the alarm. Stripped from production bundles (SHOW_DEV). */
 function DevTools({ a }: { a: Alarm }) {
   const { resetAll } = useAlarms();
   const ring = (snooze: number) => router.push({ pathname: '/ring', params: { alarmId: a.id, snooze: String(snooze) } });
@@ -158,12 +160,12 @@ function DevTools({ a }: { a: Alarm }) {
       <Text style={{ fontSize: 12, fontWeight: '800', letterSpacing: 0.8, color: C.ink, marginBottom: 8 }}>DEV ONLY · TEST THE RINGING FLOW</Text>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
         {[
-          ['Ring now', 0],
-          ['Snooze 1', 1],
-          ['Snooze 2', 2],
-          ['Snooze 3', 3],
-        ].map(([label, s]) => (
-          <Pressable key={label} onPress={() => ring(s as number)} accessibilityRole="button" style={[{ height: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2.5, borderColor: C.ink, backgroundColor: s === 0 ? C.lime : '#fff', justifyContent: 'center' }, hardShadow(2, 2)]}>
+          ['Ring now', 0, 'dev-ring-now'],
+          ['Snooze 1', 1, 'dev-snooze-1'],
+          ['Snooze 2', 2, 'dev-snooze-2'],
+          ['Snooze 3', 3, 'dev-snooze-3'],
+        ].map(([label, s, id]) => (
+          <Pressable key={label} testID={id as string} onPress={() => ring(s as number)} accessibilityRole="button" style={[{ height: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2.5, borderColor: C.ink, backgroundColor: s === 0 ? C.lime : '#fff', justifyContent: 'center' }, hardShadow(2, 2)]}>
             <Text style={{ fontWeight: '800', color: C.ink }}>{label}</Text>
           </Pressable>
         ))}
@@ -172,6 +174,7 @@ function DevTools({ a }: { a: Alarm }) {
             const id = await scheduleSnooze(a, 0, 10);
             Alert.alert(id ? 'Scheduled' : 'Not available', id ? 'Test alarm notification in 10 s. Lock the phone or leave the app to see it.' : 'Notifications need iOS/Android and permission.');
           }}
+          testID="dev-notify"
           accessibilityRole="button"
           style={[{ height: 44, paddingHorizontal: 14, borderRadius: 14, borderWidth: 2.5, borderColor: C.ink, backgroundColor: '#fff', justifyContent: 'center' }, hardShadow(2, 2)]}
         >
@@ -184,6 +187,7 @@ function DevTools({ a }: { a: Alarm }) {
               { text: 'Reset', style: 'destructive', onPress: () => resetAll().then(() => router.replace('/onboarding')) },
             ])
           }
+          testID="dev-reset"
           accessibilityRole="button"
           style={{ height: 44, paddingHorizontal: 14, justifyContent: 'center' }}
         >
@@ -213,8 +217,8 @@ export default function Home() {
         {saved.map((a) => (
           <AlarmCard key={a.id} a={a} />
         ))}
-        <NeoButton label="+ New alarm" onPress={() => router.push('/onboarding?new=1')} style={{ marginBottom: 20 }} />
-        {__DEV__ && first ? <DevTools a={first} /> : null}
+        <NeoButton testID="home-new-alarm" label="+ New alarm" onPress={() => router.push('/onboarding?new=1')} style={{ marginBottom: 20 }} />
+        {SHOW_DEV && first ? <DevTools a={first} /> : null}
       </ScrollView>
     </View>
   );
