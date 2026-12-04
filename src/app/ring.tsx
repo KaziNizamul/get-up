@@ -1,0 +1,580 @@
+import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
+import * as Haptics from 'expo-haptics';
+import { router, useLocalSearchParams } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+
+import { Dots, Scanlines, Sunburst } from '@/components/Backgrounds';
+import { CursedClock } from '@/components/CursedClock';
+import { GlitchText } from '@/components/GlitchText';
+import { HazardTape } from '@/components/HazardTape';
+import { MoodMeter } from '@/components/MoodMeter';
+import { Card } from '@/components/Neo';
+import { ParentAvatar } from '@/components/ParentAvatar';
+import { Starburst } from '@/components/Starburst';
+import { Emoji, Sticker } from '@/components/Sticker';
+import { Waveform } from '@/components/Waveform';
+import { COMEBACK_WRAP, pickComeback, type Comeback } from '@/lib/comebacks';
+import { angryCaption, SNOOZE_SUB } from '@/lib/copy';
+import { cancelIds, scheduleSnooze } from '@/lib/notifications';
+import { useAlarms } from '@/lib/store';
+import { sourceForTone, toneForStage } from '@/lib/takes';
+import { C, F, hardShadow } from '@/lib/theme';
+import { addMinutes, clockText, dateChip, SNOOZE_MINUTES } from '@/lib/time';
+import type { Alarm, Mood, Stage } from '@/lib/types';
+import { ND, useReduceMotion } from '@/lib/useReduceMotion';
+
+const DW = 393;
+const DH = 852;
+const MOODS: Mood[] = ['sweet', 'gentle', 'firm', 'angry'];
+const VOLUME = [0.6, 0.75, 0.9, 1];
+
+const abs = (s: ViewStyle): ViewStyle => ({ position: 'absolute', ...s });
+
+/** Looping animation helper that respects Reduce Motion. */
+function useLoop(make: (v: Animated.Value) => Animated.CompositeAnimation, on: boolean) {
+  const v = useState(() => new Animated.Value(0))[0];
+  useEffect(() => {
+    if (!on) {
+      v.setValue(0);
+      return;
+    }
+    const a = Animated.loop(make(v));
+    a.start();
+    return () => a.stop();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [on]);
+  return v;
+}
+
+const seq = (v: Animated.Value, steps: number[], ms: number) =>
+  Animated.sequence(steps.map((to) => Animated.timing(v, { toValue: to, duration: ms, easing: Easing.linear, useNativeDriver: ND })));
+
+function Background({ stage, W, H, cx, cy }: { stage: Stage; W: number; H: number; cx: number; cy: number }) {
+  if (stage === 0)
+    return (
+      <View style={[StyleSheet.absoluteFill, { backgroundColor: '#FFD9E6' }]}>
+        <Dots color={C.pink} opacity={0.22} size={24} r={5} />
+      </View>
+    );
+  const cfg = { 1: ['#FFD66B', '#FFE08E', 18], 2: ['#FF8A1F', '#FF6A00', 22], 3: ['#FF2A1F', '#FF00A8', 26] }[stage] as [string, string, number];
+  return <Sunburst c1={cfg[0]} c2={cfg[1]} n={cfg[2]} cx={cx} cy={cy} width={W} height={H} />;
+}
+
+function Wob({ children, style, deg, stage, wobble }: { children: ReactNode; style: ViewStyle; deg: number; stage: Stage; wobble: Animated.Value }) {
+  const rotate = stage === 2 ? wobble.interpolate({ inputRange: [-1, 1], outputRange: [`${deg - 3}deg`, `${deg + 3}deg`] }) : `${deg}deg`;
+  return (
+    <Animated.View style={[abs({ zIndex: 20, ...style }), { transform: [{ rotate }] } as object]} pointerEvents="none">
+      {children}
+    </Animated.View>
+  );
+}
+
+function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: string; wobble: Animated.Value; shake: Animated.Value }) {
+  const l = label.toLowerCase();
+  if (stage === 0)
+    return (
+      <>
+        <Wob stage={stage} wobble={wobble} style={{ left: 8, top: 200 }} deg={-8}>
+          <CursedClock level={0} size={92} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ right: 12, top: 202 }} deg={6}>
+          <Sticker text={`${l} calling…\nfor real 📞`} bg={C.lime} fontSize={14} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 318, top: 270 }} deg={10}>
+          <Emoji ch="✨" size={32} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 18, top: 300 }} deg={-12}>
+          <Emoji ch="🫶" size={34} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ right: 12, top: 316 }} deg={-4}>
+          <Sticker text={'up before the\nsun. again.'} fontSize={12} />
+        </Wob>
+      </>
+    );
+  if (stage === 1)
+    return (
+      <>
+        <Wob stage={stage} wobble={wobble} style={{ left: 6, top: 200 }} deg={-8}>
+          <CursedClock level={1} size={94} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ right: 10, top: 202 }} deg={5}>
+          <Sticker text={'five more minutes\nhuh 🤨'} fontSize={14} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 320, top: 272 }} deg={-20}>
+          <Emoji ch="☝️" size={38} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ right: 14, top: 322 }} deg={4}>
+          <Sticker text="(don't test me)" bg={C.lime} fontSize={11} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 20, top: 306 }} deg={-10}>
+          <Emoji ch="👀" size={32} />
+        </Wob>
+      </>
+    );
+  if (stage === 2)
+    return (
+      <>
+        <Wob stage={stage} wobble={wobble} style={{ left: 4, top: 196 }} deg={-10}>
+          <CursedClock level={2} size={98} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 272, top: 184 }} deg={10}>
+          <Starburst text={'UP.\nNOW.'} size={104} fill={C.cyan} fontSize={20} n={12} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 14, top: 298 }} deg={-18}>
+          <Emoji ch="☕" size={44} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 332, top: 286 }} deg={18}>
+          <Emoji ch="☝️" size={40} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ right: 14, top: 326 }} deg={6}>
+          <Sticker text="one… two…" bg={C.hazard} borderColor="#000" fontSize={16} />
+        </Wob>
+        <Wob stage={stage} wobble={wobble} style={{ left: 8, top: 346 }} deg={-5}>
+          <Sticker text={`${l}.exe 74% ▓▓▓░`} fontSize={11} />
+        </Wob>
+      </>
+    );
+  const sh = { transform: [{ translateX: Animated.multiply(shake, 3) }, { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ['-2deg', '2deg'] }) }] };
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 20 }, sh as object]} pointerEvents="none">
+      <Wob stage={stage} wobble={wobble} style={{ left: -2, top: 194, zIndex: 22 }} deg={-14}>
+        <CursedClock level={3} size={104} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} style={{ left: 12, top: 296 }} deg={-14}>
+        <Emoji ch="📵" size={40} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} style={{ left: 340, top: 278 }} deg={12}>
+        <Emoji ch="💀" size={30} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} style={{ left: 318, top: 306 }} deg={20}>
+        <Emoji ch="☕" size={34} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} deg={0} style={{ left: 262, top: 286 }}>
+        <Emoji ch="💢" size={28} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} style={{ left: 6, top: 350, zIndex: 26 }} deg={-6}>
+        <Sticker text={'KID.EXE HAS\nSTOPPED WORKING'} bg={C.cyan} fontSize={10} />
+      </Wob>
+      <Wob stage={stage} wobble={wobble} style={{ right: 10, top: 350, zIndex: 26 }} deg={6}>
+        <Sticker text={'L + ratio\n+ still in bed'} bg={C.magenta} color="#fff" borderColor="#000" fontSize={10} />
+      </Wob>
+    </Animated.View>
+  );
+}
+
+function Caption({ stage, time, rm }: { stage: Stage; time: string; rm: boolean }) {
+  const chunk = { fontFamily: F.chunk, textAlign: 'center' as const };
+  if (stage === 0)
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <Text style={[chunk, { fontSize: 22, lineHeight: 28, color: C.ink }]}>Hey sweetie,</Text>
+        <GlitchText offset={1.5} reduceMotion={rm} style={[chunk, { fontSize: 22, lineHeight: 28, color: C.ink }]}>
+          time to get up.
+        </GlitchText>
+      </View>
+    );
+  if (stage === 1)
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <Text style={[chunk, { fontSize: 20, lineHeight: 27, color: C.ink }]}>Five minutes already…</Text>
+        <GlitchText offset={2.5} burst={1} interval={1500} reduceMotion={rm} style={[chunk, { fontSize: 20, lineHeight: 27, color: C.ink }]}>
+          Come on, time to get up.
+        </GlitchText>
+      </View>
+    );
+  if (stage === 2)
+    return (
+      <View style={{ alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={[chunk, { fontSize: 22, lineHeight: 29, color: '#fff' }]}>I said </Text>
+          <GlitchText offset={3.5} burst={3} interval={1200} reduceMotion={rm} style={[chunk, { fontSize: 22, lineHeight: 29, color: C.hazard }]}>
+            get UP.
+          </GlitchText>
+        </View>
+        <Text style={[chunk, { fontSize: 22, lineHeight: 29, color: '#fff' }]}>
+          I&apos;m counting… <Text style={{ color: C.cyan }}>one… two…</Text>
+        </Text>
+      </View>
+    );
+  const disp = { fontFamily: F.disp, fontSize: 24, lineHeight: 25, letterSpacing: 0.4, color: '#000', textAlign: 'center' as const };
+  return (
+    <View style={{ alignItems: 'center' }}>
+      <Text style={disp}>IT&apos;S {time}. THREE SNOOZES??</Text>
+      <Text style={disp}>YOU&apos;RE COOKED.</Text>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <GlitchText offset={3} burst={5} interval={1200} reduceMotion={rm} style={disp}>
+          GET. UP.
+        </GlitchText>
+        <Text style={disp}> NOW!</Text>
+      </View>
+    </View>
+  );
+}
+
+function captionLabel(stage: Stage, time: string) {
+  return [
+    'Hey sweetie, time to get up.',
+    'Five minutes already… Come on, time to get up.',
+    "I said get UP. I'm counting… one… two…",
+    angryCaption(time),
+  ][stage];
+}
+
+function Buttons({ stage, comeback, onSnooze, onDismiss }: { stage: Stage; comeback: Comeback; onSnooze: () => void; onDismiss: () => void }) {
+  const base: ViewStyle = { height: 68, borderWidth: 2.5, borderColor: C.ink, borderRadius: 18, alignItems: 'center', justifyContent: 'center' };
+  return (
+    <View style={abs({ left: 20, top: 708, width: 353, height: 68, flexDirection: 'row', gap: 12 })}>
+      <Pressable onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint={`${SNOOZE_MINUTES} more minutes. ${SNOOZE_SUB[stage]}`} style={{ flex: 1 }}>
+        {({ pressed }) => (
+          <View style={[base, { backgroundColor: '#fff' }, pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : hardShadow(3, 3)]}>
+            <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink, lineHeight: 22 }}>Snooze</Text>
+            <Text style={{ fontSize: 11, fontWeight: '700', opacity: 0.75, color: C.ink }}>{SNOOZE_SUB[stage]}</Text>
+          </View>
+        )}
+      </Pressable>
+      <Pressable
+        onPress={onDismiss}
+        accessibilityRole="button"
+        accessibilityLabel={stage === 0 ? "I'm Up" : 'Stop alarm'}
+        accessibilityHint={stage === 0 ? 'Stops the alarm' : undefined}
+        style={{ flex: 1.25 }}
+      >
+        {({ pressed }) => (
+          <View style={[base, { backgroundColor: C.lime, paddingHorizontal: 8 }, pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : hardShadow(3, 3)]}>
+            {stage === 0 ? (
+              <>
+                <Text style={{ fontSize: 23, fontWeight: '800', letterSpacing: -0.3, color: '#000', lineHeight: 26 }}>I&apos;m Up ☀️</Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', opacity: 0.75, color: '#000' }}>stops the lecture. proves growth.</Text>
+              </>
+            ) : (
+              <>
+                <Text
+                  numberOfLines={2}
+                  adjustsFontSizeToFit
+                  minimumFontScale={0.8}
+                  style={{ fontSize: 20, fontWeight: '800', letterSpacing: -0.3, textAlign: 'center', lineHeight: 21, color: '#000' }}
+                >
+                  {COMEBACK_WRAP[comeback] ?? comeback}
+                </Text>
+                <Text style={{ fontSize: 11, fontWeight: '700', opacity: 0.75, lineHeight: 12, color: '#000' }}>stops the alarm</Text>
+              </>
+            )}
+          </View>
+        )}
+      </Pressable>
+    </View>
+  );
+}
+
+function Snoozed({ alarm, until, nextStage, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: Stage; onRingNow: () => void; onDismiss: () => void }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 500);
+    return () => clearInterval(id);
+  }, []);
+  const left = Math.max(0, Math.ceil((until - now) / 1000));
+  return (
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
+      <Dots color={C.ink} opacity={0.07} size={20} r={2.2} />
+      <Card style={{ padding: 20, width: '100%', maxWidth: 360, alignItems: 'center' }}>
+        <Text style={{ fontFamily: F.chunk, fontSize: 24, color: C.ink, textAlign: 'center' }}>Snoozed. {alarm.label} noticed.</Text>
+        <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.disp, fontSize: 64, color: C.ink, marginVertical: 8, fontVariant: ['tabular-nums'] }}>
+          {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
+        </Text>
+        <Text style={{ fontSize: 14, fontWeight: '600', color: C.inkSoft, textAlign: 'center' }}>
+          Rings again as snooze {Math.min(nextStage, 3)}
+          {nextStage >= 3 ? ' (the angry one)' : ''}. Keep the app open, or the notification will bring you back.
+        </Text>
+        <Pressable onPress={onDismiss} accessibilityRole="button" style={[{ marginTop: 16, height: 52, alignSelf: 'stretch', borderRadius: 18, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }, hardShadow(3, 3)]}>
+          <Text style={{ fontSize: 18, fontWeight: '800', color: '#000' }}>Actually, I&apos;m up</Text>
+        </Pressable>
+        {__DEV__ && (
+          <Pressable onPress={onRingNow} accessibilityRole="button" style={{ marginTop: 10, height: 44, justifyContent: 'center' }}>
+            <Text style={{ fontWeight: '800', color: C.pinkText }}>DEV: ring again now</Text>
+          </Pressable>
+        )}
+      </Card>
+    </View>
+  );
+}
+
+export default function Ring() {
+  const params = useLocalSearchParams<{ alarmId?: string; snooze?: string }>();
+  const { getAlarm, lastComeback, setLastComeback } = useAlarms();
+  const alarm = getAlarm(params.alarmId);
+  const rm = useReduceMotion();
+  const { width: W, height: H } = useWindowDimensions();
+
+  const initial = Math.max(0, Math.min(3, Number(params.snooze ?? 0) || 0)) as Stage;
+  const [stage, setStage] = useState<Stage>(initial);
+  const [phase, setPhase] = useState<'ringing' | 'snoozed'>('ringing');
+  const [until, setUntil] = useState(0);
+  const [comeback, setComeback] = useState<Comeback>(() => pickComeback(lastComeback));
+  const snoozeIds = useRef<string[]>([]);
+
+  /** Enter a ringing stage. Every snooze screen gets a fresh random comeback, never the same twice in a row (persisted). */
+  const enter = (next: Stage, prevComeback: string | null) => {
+    setStage(next);
+    setPhase('ringing');
+    if (next > 0) {
+      const c = pickComeback(prevComeback);
+      setComeback(c);
+      setLastComeback(c);
+    }
+  };
+
+  // Persist the comeback picked for the very first screen.
+  useEffect(() => {
+    if (initial > 0) setLastComeback(comeback);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // A notification tap while this screen is open changes the params → jump to that snooze.
+  const paramKey = `${params.alarmId}:${initial}`;
+  const [prevKey, setPrevKey] = useState(paramKey);
+  if (paramKey !== prevKey) {
+    setPrevKey(paramKey);
+    enter(initial, comeback);
+  }
+
+  const ringAgain = () => {
+    cancelIds(snoozeIds.current);
+    snoozeIds.current = [];
+    enter(Math.min(3, stage + 1) as Stage, comeback);
+  };
+
+  // ---- audio: snooze count picks the take ----
+  const player = useAudioPlayer(null);
+  const source = useMemo(() => (alarm ? sourceForTone(alarm, toneForStage(alarm, stage)) : null), [alarm, stage]);
+  useEffect(() => {
+    if (!source || phase !== 'ringing') {
+      player.pause();
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      await setAudioModeAsync({ playsInSilentMode: true, shouldPlayInBackground: true, interruptionMode: 'doNotMix', allowsRecording: false }).catch(() => {});
+      if (cancelled) return;
+      /* eslint-disable react-hooks/immutability -- expo-audio players are mutable native objects (documented API) */
+      player.replace(source);
+      player.loop = true;
+      player.volume = VOLUME[stage];
+      /* eslint-enable react-hooks/immutability */
+      player.play();
+    })();
+    if (Platform.OS !== 'web') {
+      if (stage >= 2) Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning).catch(() => {});
+      else Haptics.impactAsync(stage ? Haptics.ImpactFeedbackStyle.Medium : Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+    }
+    return () => {
+      cancelled = true;
+      player.pause();
+    };
+  }, [source, phase, stage, player]);
+
+  // In-app snooze timer (fires just before the backup notification, which it then cancels).
+  useEffect(() => {
+    if (phase !== 'snoozed') return;
+    const id = setTimeout(() => ringAgain(), Math.max(0, until - Date.now() - 1500));
+    return () => clearTimeout(id);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [phase, until]);
+
+  // ---- animations (all disabled under Reduce Motion) ----
+  const fade = useState(() => new Animated.Value(1))[0];
+  useEffect(() => {
+    fade.setValue(0);
+    Animated.timing(fade, { toValue: 1, duration: 280, useNativeDriver: ND }).start();
+  }, [stage, phase, fade]);
+  const pulse = useLoop((v) => seq(v, [1, 0], 600), !rm && stage === 0 && phase === 'ringing');
+  const wobble = useLoop((v) => seq(v, [1, -1, 0], 400), !rm && stage === 2 && phase === 'ringing');
+  const shake = useLoop((v) => seq(v, [1, -1, 0.6, -0.6, 0], 100), !rm && stage === 3 && phase === 'ringing');
+  const burst = useLoop((v) => seq(v, [1, 0], 500), !rm && stage === 3 && phase === 'ringing');
+
+  if (!alarm) {
+    return (
+      <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', backgroundColor: C.cream }}>
+        <Text style={{ fontWeight: '700', color: C.ink }}>No alarm found.</Text>
+        <Pressable onPress={() => router.replace('/')} style={{ height: 44, justifyContent: 'center' }}>
+          <Text style={{ color: C.pinkText, fontWeight: '800' }}>Go home</Text>
+        </Pressable>
+      </View>
+    );
+  }
+
+  const time = clockText(addMinutes(alarm.wake, SNOOZE_MINUTES * stage));
+  const label = alarm.label;
+  const mood = MOODS[stage];
+
+  const snooze = async () => {
+    const next = Math.min(3, stage + 1);
+    setUntil(Date.now() + SNOOZE_MINUTES * 60_000);
+    setPhase('snoozed');
+    const id = await scheduleSnooze(alarm, next).catch(() => null);
+    if (id) snoozeIds.current.push(id);
+  };
+
+  const dismiss = () => {
+    player.pause();
+    cancelIds(snoozeIds.current);
+    snoozeIds.current = [];
+    if (router.canGoBack()) router.back();
+    else router.replace('/home');
+  };
+
+  if (phase === 'snoozed') {
+    return <Snoozed alarm={alarm} until={until} nextStage={Math.min(3, stage + 1) as Stage} onRingNow={ringAgain} onDismiss={dismiss} />;
+  }
+
+  // Design canvas: 393×852 pt, scaled uniformly to fit, centred.
+  const s = Math.min(W / DW, H / DH);
+  const offX = (W - DW * s) / 2;
+  const offY = (H - DH * s) / 2;
+  const acx = 196.5;
+  const acy = 292;
+  const tFs = [80, 84, 88, 92][stage];
+  const tCol = ['#17102B', '#17102B', '#fff', '#FFE600'][stage];
+  const tRot = [0, -1.5, -3, -6][stage];
+  const gOff = [1.5, 3, 6, 10][stage];
+  const avBg = ['#FFC2D9', '#FFE9A8', '#FFC21A', '#FFE600'][stage];
+  const avRot = [0, 0, -2, 5][stage];
+  const capBg = ['#fff', '#fff', '#17102B', '#FFE600'][stage];
+  const capRot = [0, -0.5, 1, -2][stage];
+  const shakeT = stage === 3 ? [{ translateX: Animated.multiply(shake, 3) }, { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ['-2deg', '2deg'] }) }] : [];
+  const pulseScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+  const burstScale = burst.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
+
+  return (
+    <View style={{ flex: 1, backgroundColor: '#000' }}>
+      <StatusBar style="dark" />
+      <Background stage={stage} W={W} H={H} cx={offX + acx * s} cy={offY + (stage === 3 ? 308 : 304) * s} />
+      <Animated.View style={{ position: 'absolute', left: offX, top: offY, width: DW, height: DH, opacity: fade, transform: [{ scale: s }], transformOrigin: 'top left' } as object}>
+        {stage === 3 && (
+          <>
+            <HazardTape animate={!rm} style={abs({ left: -40, top: 220, transform: [{ rotate: '-7deg' }] })} />
+            <HazardTape animate={!rm} style={abs({ left: -40, top: 286, transform: [{ rotate: '5deg' }] })} />
+            <HazardTape animate={!rm} height={22} style={abs({ left: -40, top: 92, opacity: 0.9, transform: [{ rotate: '3deg' }] })} />
+            {/* Snooze 3 keeps the status badge + date pill (v5) */}
+            <View style={abs({ left: 20, top: 60, height: 28, borderRadius: 999, borderWidth: 2, borderColor: '#000', backgroundColor: '#000', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
+              <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: C.hazard }}>SNOOZE 3 / 3</Text>
+            </View>
+            <View style={abs({ right: 20, top: 62, height: 26, borderRadius: 14, borderWidth: 2, borderColor: '#000', backgroundColor: '#fff', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
+              <Text style={{ fontSize: 14, fontWeight: '800', color: '#000' }}>{dateChip()}</Text>
+            </View>
+          </>
+        )}
+
+        {/* time */}
+        {stage === 3 && (
+          <Animated.View style={abs({ left: 0, width: DW, top: 84, transform: [{ rotate: '-1deg' }, { translateX: 8 }, { translateY: 6 }] })} pointerEvents="none">
+            <Text style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs * 1.1, textAlign: 'center', color: '#000', opacity: 0.35, letterSpacing: 1 }}>{time}</Text>
+          </Animated.View>
+        )}
+        <Animated.View
+          style={[abs({ left: 0, width: DW, top: [88, 86, 84, 84][stage], alignItems: 'center', zIndex: 30 }), { transform: [{ rotate: `${tRot}deg` }, ...shakeT] } as object]}
+          accessible
+          accessibilityRole="header"
+          accessibilityLabel={`${label} is calling. It's ${time}.${stage ? ` Snooze ${stage} of 3.` : ''}`}
+        >
+          <GlitchText
+            offset={gOff}
+            burst={[0, 1, 3, 6][stage]}
+            interval={stage >= 2 ? 1200 : 1500}
+            reduceMotion={rm}
+            style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs * 1.1, color: tCol, letterSpacing: 1, textAlign: 'center' }}
+          >
+            {time}
+          </GlitchText>
+        </Animated.View>
+
+        {/* avatar + rings */}
+        <Animated.View style={abs({ left: acx - 100, top: acy - 100, width: 200, height: 200, zIndex: 15, transform: [{ scale: pulseScale }] as unknown as ViewStyle['transform'] })} pointerEvents="none">
+          {stage === 0 &&
+            [
+              [98, 0.5],
+              [86, 0.8],
+            ].map(([r, op]) => (
+              <View key={r} style={abs({ left: 100 - r, top: 100 - r, width: 2 * r, height: 2 * r, borderRadius: r, borderWidth: 3, borderStyle: 'dashed', borderColor: C.pink, opacity: op })} />
+            ))}
+          {stage === 1 &&
+            [98, 86].map((r) => <View key={r} style={abs({ left: 100 - r, top: 100 - r, width: 2 * r, height: 2 * r, borderRadius: r, borderWidth: 3, borderColor: C.ink, opacity: 0.35 })} />)}
+          {stage >= 2 &&
+            (
+              [
+                [100, C.cyan, -4],
+                [100, C.magenta, 4],
+                [92, '#000', 0],
+              ] as const
+            ).map(([r, c, dx]) => (
+              <View key={c} style={abs({ left: 100 - r + dx * (stage - 1), top: 100 - r, width: 2 * r, height: 2 * r, borderRadius: r, borderWidth: stage === 2 ? 4 : 6, borderColor: c })} />
+            ))}
+          {stage === 3 && (
+            <>
+              <View style={abs({ left: 25 + 9, top: 25 - 5, width: 150, height: 150, borderRadius: 75, borderWidth: 4, borderColor: C.cyan })} />
+              <View style={abs({ left: 25 - 9, top: 25 + 5, width: 150, height: 150, borderRadius: 75, borderWidth: 4, borderColor: C.magenta })} />
+            </>
+          )}
+          <View style={abs({ left: 25, top: 25, width: 150, height: 150, borderRadius: 75, backgroundColor: avBg, borderWidth: 4, borderColor: '#000', overflow: 'hidden', alignItems: 'center', transform: [{ rotate: `${avRot}deg` }] })}>
+            <View style={{ marginTop: 2 }}>
+              <ParentAvatar who={alarm.who} mood={mood} size={146} />
+            </View>
+          </View>
+        </Animated.View>
+
+        <StageStickers stage={stage} label={label} wobble={wobble} shake={shake} />
+        {stage === 3 && (
+          <Animated.View style={abs({ left: 264, top: 182, width: 118, height: 118, zIndex: 24, transform: [{ rotate: '-12deg' }, { scale: burstScale }] as unknown as ViewStyle['transform'] })} pointerEvents="none">
+            <Starburst text={'GET\nUP!!!'} size={118} fill={C.lime} fontSize={22} n={16} />
+          </Animated.View>
+        )}
+
+        {/* name tag */}
+        <View
+          style={[
+            abs({ left: acx - (stage < 3 ? 55 : 76), top: acy + 64, width: stage < 3 ? 110 : 152, zIndex: 22, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] }),
+            { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, alignItems: 'center' },
+            hardShadow(3, 3, C.ink),
+          ]}
+          pointerEvents="none"
+        >
+          <Text numberOfLines={1} style={{ fontFamily: F.chunk, fontSize: 13, color: '#fff' }}>
+            {stage < 3 ? `${label.toUpperCase()} 🔊` : `${label.toUpperCase()} (LOVES U ❤️)`}
+          </Text>
+        </View>
+
+        {/* caption card */}
+        <Animated.View
+          style={[abs({ left: 20, top: 397, width: 353, height: stage === 3 ? 86 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
+          accessible
+          accessibilityLabel={captionLabel(stage, time)}
+        >
+          <View style={[{ flex: 1, borderWidth: 2.5, borderColor: '#000', borderRadius: 20, backgroundColor: capBg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }, hardShadow(5, 5, '#000')]}>
+            <Caption stage={stage} time={time} rm={rm} />
+          </View>
+        </Animated.View>
+
+        {/* waveform */}
+        <View style={abs({ left: 20, top: 530, width: 353, height: 56, zIndex: 25, backgroundColor: stage === 3 ? '#FFE600' : '#fff', borderWidth: 2.5, borderColor: '#000', borderRadius: 14, paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' })}>
+          <Waveform
+            seed={stage}
+            amp={[0.75, 0.9, 1, 1][stage]}
+            spiky={stage >= 2}
+            split={stage >= 2}
+            color={stage === 0 ? C.pink : stage === 1 ? C.ink : '#000'}
+            active
+            reduceMotion={rm}
+          />
+        </View>
+
+        <View style={abs({ left: 20, top: 610, zIndex: 25 })}>
+          <MoodMeter stage={stage} width={353} reduceMotion={rm} />
+        </View>
+
+        <Buttons stage={stage} comeback={comeback} onSnooze={snooze} onDismiss={dismiss} />
+      </Animated.View>
+      {stage >= 2 && <Scanlines />}
+    </View>
+  );
+}
