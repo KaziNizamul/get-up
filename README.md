@@ -21,10 +21,10 @@ Web preview (layout only, no recording persistence/notifications): `pnpm web`.
 ## Scripts
 | Script | What |
 |---|---|
-| `pnpm start` / `pnpm tunnel` | Metro dev server (LAN) / tunnel (`--tunnel`, needs `expo login`; use `pnpm exec expo start --tunnel ngrok` without an account) |
+| `pnpm start` / `pnpm tunnel` | Metro dev server (LAN) / public tunnel via `--tunnel ngrok` (no Expo login needed) |
 | `pnpm lint` | `expo lint` (eslint-config-expo, React Compiler rules) |
 | `pnpm typecheck` | `tsc --noEmit` |
-| `pnpm doctor` | `expo-doctor` (run as `pnpm dlx expo-doctor@latest`) |
+| `pnpm doctor` | `pnpm dlx expo-doctor@latest` |
 | `pnpm export:ios` | `expo export --platform ios` (JS bundle sanity check; not an IPA) |
 | `pnpm check:comebacks` | 15 comebacks, "Five more minutes" replaced by "Alright, alright", never the same twice in a row (100k picks) |
 
