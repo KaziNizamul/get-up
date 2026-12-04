@@ -17,7 +17,7 @@ import { Starburst } from '@/components/Starburst';
 import { Emoji, Sticker } from '@/components/Sticker';
 import { Waveform } from '@/components/Waveform';
 import { COMEBACK_WRAP, pickComeback, type Comeback } from '@/lib/comebacks';
-import { angryCaption, SNOOZE_SUB } from '@/lib/copy';
+import { angryCaption, snoozeWord, SNOOZE_SUB } from '@/lib/copy';
 import { cancelIds, getPermissionState, scheduleSnooze } from '@/lib/notifications';
 import { useAlarms } from '@/lib/store';
 import { sourceForTone, toneForStage } from '@/lib/takes';
@@ -159,7 +159,7 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
   );
 }
 
-function Caption({ stage, time, rm }: { stage: Stage; time: string; rm: boolean }) {
+function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count: number; rm: boolean }) {
   const chunk = { fontFamily: F.chunk, textAlign: 'center' as const };
   if (stage === 0)
     return (
@@ -196,7 +196,7 @@ function Caption({ stage, time, rm }: { stage: Stage; time: string; rm: boolean 
   const disp = { fontFamily: F.disp, fontSize: 24, lineHeight: 25, letterSpacing: 0.4, color: '#000', textAlign: 'center' as const };
   return (
     <View style={{ alignItems: 'center' }}>
-      <Text style={disp}>IT&apos;S {time}. THREE SNOOZES??</Text>
+      <Text style={disp}>IT&apos;S {time}. {snoozeWord(count)} SNOOZES??</Text>
       <Text style={disp}>YOU&apos;RE COOKED.</Text>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <GlitchText offset={3} burst={5} interval={1200} reduceMotion={rm} style={disp}>
@@ -208,12 +208,12 @@ function Caption({ stage, time, rm }: { stage: Stage; time: string; rm: boolean 
   );
 }
 
-function captionLabel(stage: Stage, time: string) {
+function captionLabel(stage: Stage, time: string, count: number) {
   return [
     'Hey sweetie, time to get up.',
     'Five minutes already… Come on, time to get up.',
     "I said get UP. I'm counting… one… two…",
-    angryCaption(time),
+    angryCaption(time, count),
   ][stage];
 }
 
@@ -263,7 +263,7 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
   );
 }
 
-function Snoozed({ alarm, until, nextStage, notifOff, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: Stage; notifOff: boolean; onRingNow: () => void; onDismiss: () => void }) {
+function Snoozed({ alarm, until, nextStage, notifOff, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: number; notifOff: boolean; onRingNow: () => void; onDismiss: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500);
@@ -279,7 +279,7 @@ function Snoozed({ alarm, until, nextStage, notifOff, onRingNow, onDismiss }: { 
           {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
         </Text>
         <Text style={{ fontSize: 14, fontWeight: '600', color: C.inkSoft, textAlign: 'center' }}>
-          Rings again as snooze {Math.min(nextStage, 3)}
+          Rings again as snooze {nextStage}
           {nextStage >= 3 ? ' (the angry one)' : ''}.{' '}
           {notifOff ? "Notifications are off, so I can't call you back if you leave. Keep this screen open, or turn notifications on in Settings." : 'Keep the app open, or the notification will bring you back.'}
         </Text>
@@ -304,8 +304,10 @@ export default function Ring() {
   const { width: W, height: H } = useWindowDimensions();
   const insets = useSafeAreaInsets();
 
-  const initial = Math.max(0, Math.min(3, Number(params.snooze ?? 0) || 0)) as Stage;
-  const [stage, setStage] = useState<Stage>(initial);
+  // `count` is how many snoozes have happened (it keeps growing past 3); `stage` is the screen look, capped at 3.
+  const initial = Math.max(0, Math.min(99, Math.floor(Number(params.snooze ?? 0) || 0)));
+  const [count, setCount] = useState(initial);
+  const stage = Math.min(3, count) as Stage;
   const [phase, setPhase] = useState<'ringing' | 'snoozed'>('ringing');
   const [until, setUntil] = useState(0);
   const [notifOff, setNotifOff] = useState(false);
@@ -315,8 +317,8 @@ export default function Ring() {
   const snoozeRun = useRef(0);
 
   /** Enter a ringing stage. Every snooze screen gets a fresh random comeback, never the same twice in a row (persisted). */
-  const enter = (next: Stage, prevComeback: string | null) => {
-    setStage(next);
+  const enter = (next: number, prevComeback: string | null) => {
+    setCount(next);
     setPhase('ringing');
     if (next > 0) {
       const c = pickComeback(prevComeback);
@@ -343,7 +345,7 @@ export default function Ring() {
     snoozeRun.current += 1;
     cancelIds(snoozeIds.current);
     snoozeIds.current = [];
-    enter(Math.min(3, stage + 1) as Stage, comeback);
+    enter(count + 1, comeback);
   };
 
   // ---- audio: snooze count picks the take ----
@@ -405,12 +407,12 @@ export default function Ring() {
     );
   }
 
-  const time = clockText(addMinutes(alarm.wake, SNOOZE_MINUTES * stage));
+  const time = clockText(addMinutes(alarm.wake, SNOOZE_MINUTES * count));
   const label = alarm.label;
   const mood = MOODS[stage];
 
   const snooze = async () => {
-    const next = Math.min(3, stage + 1);
+    const next = count + 1;
     setUntil(Date.now() + SNOOZE_MINUTES * 60_000);
     setNotifOff(false);
     setPhase('snoozed');
@@ -431,7 +433,7 @@ export default function Ring() {
   };
 
   if (phase === 'snoozed') {
-    return <Snoozed alarm={alarm} until={until} nextStage={Math.min(3, stage + 1) as Stage} notifOff={notifOff} onRingNow={ringAgain} onDismiss={dismiss} />;
+    return <Snoozed alarm={alarm} until={until} nextStage={count + 1} notifOff={notifOff} onRingNow={ringAgain} onDismiss={dismiss} />;
   }
 
   // Design canvas: 393×852 pt, scaled uniformly to fit, centred.
@@ -469,7 +471,7 @@ export default function Ring() {
             <HazardTape animate={!rm} style={abs({ left: -40, top: 286, transform: [{ rotate: '5deg' }] })} />
             {/* Snooze 3 keeps the status badge + date pill (v5) */}
             <View style={abs({ left: 20, top: 60, height: 28, borderRadius: 999, borderWidth: 2, borderColor: '#000', backgroundColor: '#000', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
-              <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: C.hazard }}>SNOOZE 3 / 3</Text>
+              <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: C.hazard }}>{count > 3 ? `SNOOZE ${count}` : 'SNOOZE 3 / 3'}</Text>
             </View>
             <View style={abs({ right: 20, top: 62, height: 26, borderRadius: 14, borderWidth: 2, borderColor: '#000', backgroundColor: '#fff', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
               <Text style={{ fontSize: 14, fontWeight: '800', color: '#000' }}>{dateChip()}</Text>
@@ -487,7 +489,7 @@ export default function Ring() {
           style={[abs({ left: 0, width: DW, top: [88, 86, 84, 88][stage], alignItems: 'center', zIndex: 30 }), { transform: [{ rotate: `${tRot}deg` }, ...shakeT] } as object]}
           accessible
           accessibilityRole="header"
-          accessibilityLabel={`${label} is calling. It's ${time}.${stage ? ` Snooze ${stage} of 3.` : ''}`}
+          accessibilityLabel={`${label} is calling. It's ${time}.${count ? ` Snooze ${count}${count <= 3 ? ' of 3' : ''}.` : ''}`}
         >
           <GlitchText
             offset={gOff}
@@ -559,10 +561,10 @@ export default function Ring() {
         <Animated.View
           style={[abs({ left: 20, top: stage === 3 ? 400 : 397, width: 353, height: stage === 3 ? 88 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
           accessible
-          accessibilityLabel={captionLabel(stage, time)}
+          accessibilityLabel={captionLabel(stage, time, count)}
         >
           <View style={[{ flex: 1, borderWidth: 2.5, borderColor: '#000', borderRadius: 20, backgroundColor: capBg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }, hardShadow(5, 5, '#000')]}>
-            <Caption stage={stage} time={time} rm={rm} />
+            <Caption stage={stage} time={time} count={count} rm={rm} />
           </View>
         </Animated.View>
 

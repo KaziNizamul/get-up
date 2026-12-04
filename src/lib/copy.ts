@@ -25,6 +25,9 @@ export const SNOOZE_SUB: Record<Stage, string> = {
   3: 'brave. or silly.',
 };
 
+/** "THREE" for snooze 3, then "FOUR", "FIVE"… for later snoozes (the angry screen repeats). */
+export const snoozeWord = (n: number) => ['THREE', 'FOUR', 'FIVE', 'SIX', 'SEVEN', 'EIGHT', 'NINE', 'TEN'][n - 3] ?? String(n);
+
 /** Snooze 3 caption. With the default 6:30 alarm this reads exactly
- * "IT'S 6:45. THREE SNOOZES?? YOU'RE COOKED. GET. UP. NOW!" */
-export const angryCaption = (time: string) => `IT'S ${time}. THREE SNOOZES?? YOU'RE COOKED. GET. UP. NOW!`;
+ * "IT'S 6:45. THREE SNOOZES?? YOU'RE COOKED. GET. UP. NOW!". Past the third snooze it keeps counting. */
+export const angryCaption = (time: string, count = 3) => `IT'S ${time}. ${snoozeWord(count)} SNOOZES?? YOU'RE COOKED. GET. UP. NOW!`;

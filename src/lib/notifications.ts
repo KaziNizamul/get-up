@@ -8,7 +8,7 @@
 import * as Notifications from 'expo-notifications';
 import { Alert, Linking, Platform } from 'react-native';
 
-import { TONE_SCRIPT } from './copy';
+import { snoozeWord, TONE_SCRIPT } from './copy';
 import { SNOOZE_MINUTES } from './time';
 import type { Alarm } from './types';
 
@@ -108,7 +108,7 @@ export async function scheduleSnooze(alarm: Alarm, snooze: number, seconds = SNO
   return Notifications.scheduleNotificationAsync({
     content: {
       title: snooze >= 3 ? `${alarm.label.toUpperCase()}. IS. CALLING.` : `${alarm.label} is calling again`,
-      body: snooze >= 3 ? 'THREE SNOOZES?? GET. UP. NOW!' : snooze === 2 ? TONE_SCRIPT.firm : 'Five minutes already…',
+      body: snooze >= 3 ? `${snoozeWord(snooze)} SNOOZES?? GET. UP. NOW!` : snooze === 2 ? TONE_SCRIPT.firm : 'Five minutes already…',
       sound: 'default',
       interruptionLevel: 'timeSensitive',
       data: { kind: 'getup-alarm', alarmId: alarm.id, snooze } satisfies AlarmPayload,
