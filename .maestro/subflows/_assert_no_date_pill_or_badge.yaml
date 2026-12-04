@@ -1,0 +1,15 @@
+appId: app.getup.momscold
+name: locked - no date pill / status badge (ringing, snooze 1, snooze 2)
+# Design screens 03-ringing, 04-snooze-1, 05-snooze-2 (v5 NOTES.md): the top status badge
+# ("SNOOZE n / 3", "⏰ RINGING"; matched whole-string so the home dev-panel heading is not hit) and the date pill ("Sat · Dec 5") are removed.
+# Snooze 3 (06) deliberately KEEPS both, see _assert_pill_and_badge_snooze3.yaml.
+---
+- assertNotVisible:
+    text: "(Mon|Tue|Wed|Thu|Fri|Sat|Sun) . [A-Z][a-z]{2} [0-9]{1,2}"
+    label: "Locked: no date pill"
+- assertNotVisible:
+    text: ".*SNOOZE [0-9] / 3.*"
+    label: "Locked: no status badge (SNOOZE n / 3)"
+- assertNotVisible:
+    text: "(⏰ )?RINGING"
+    label: "Locked: no status badge (RINGING)"

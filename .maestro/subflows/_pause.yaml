@@ -1,0 +1,9 @@
+appId: app.getup.momscold
+name: pause
+# Fixed pause. Usage: runFlow: { file: subflows/_pause.yaml, env: { MS: "2000" } }
+# Waits for a text that never appears and swallows the timeout.
+---
+- extendedWaitUntil:
+    visible: "__never_visible_pause__"
+    timeout: ${MS}
+    optional: true

@@ -1,0 +1,120 @@
+appId: app.getup.momscold
+name: 06 dev panel - Ring now, Snooze 1/2/3, every dismiss button
+# The dev panel is rendered by DevTools in src/app/home.tsx ONLY when `__DEV__ && first` (first saved alarm).
+# It sits at the bottom of the home ScrollView: heading "DEV ONLY · TEST THE RINGING FLOW", buttons
+# "Ring now", "Snooze 1", "Snooze 2", "Snooze 3", "Notify in 10 s", "Reset" (never tapped: it wipes state).
+# => needs a Debug/dev-bundle build (see README). In a Release build this subflow fails at the first step on purpose.
+# Ring screen: src/app/ring.tsx. Stage 0 = ringing, 1..3 = snooze 1..3.
+#   stage 0 dismiss  = "I'm Up" (accessibilityLabel "I'm Up")
+#   stage 1-3 dismiss = lime comeback button (accessibilityLabel "Stop alarm")
+#   "Snooze" -> "Snoozed. <name> noticed." card with "Actually, I'm up" and (dev) "DEV: ring again now".
+---
+- scrollUntilVisible:
+    element:
+      text: "DEV ONLY.*"
+    direction: DOWN
+    timeout: 15000
+- assertVisible: "Ring now"
+- assertVisible: "Snooze 1"
+- assertVisible: "Snooze 2"
+- assertVisible: "Snooze 3"
+- takeScreenshot: 22_home_dev_panel
+
+# ======================= Ring now (stage 0) -> "I'm Up" =======================
+- tapOn: "Ring now"
+- extendedWaitUntil:
+    visible: "I'm Up.*"
+    timeout: 10000
+- assertVisible:
+    text: "[A-Za-z ]+ is calling[.] It's [0-9]+:[0-9]+[.]"
+    label: "Ringing header (no 'Snooze n of 3' suffix)"
+- assertVisible: "Hey sweetie, time to get up[.]"
+- assertVisible: "Mood: sweet"
+- assertVisible:
+    text: "Snooze"
+- runFlow: _assert_no_date_pill_or_badge.yaml
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 23_ring_now_stage0
+- tapOn:
+    text: "I'm Up.*"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 10000
+- takeScreenshot: 24_home_after_im_up
+
+# ======================= Snooze 1 (direct) -> comeback dismiss =======================
+- scrollUntilVisible:
+    element:
+      text: "Snooze 1"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Snooze 1"
+- extendedWaitUntil:
+    visible: ".*Snooze 1 of 3[.]"
+    timeout: 10000
+- assertVisible: "Five minutes already.*Come on, time to get up[.]"
+- assertVisible: "Mood: gentle"
+- assertNotVisible:
+    text: "I'm Up.*"
+    label: "'I'm Up' is only the stage-0 (ringing) dismiss label"
+- runFlow: _assert_no_date_pill_or_badge.yaml
+- runFlow: _assert_locked_decisions.yaml
+- runFlow: _assert_comeback.yaml
+- takeScreenshot: 25_snooze1_ringing
+- tapOn:
+    text: "Stop alarm"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 10000
+- takeScreenshot: 26_home_after_snooze1_dismiss
+
+# ======================= Snooze 2 (direct) -> comeback dismiss =======================
+- scrollUntilVisible:
+    element:
+      text: "Snooze 2"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Snooze 2"
+- extendedWaitUntil:
+    visible: ".*Snooze 2 of 3[.]"
+    timeout: 10000
+- assertVisible: "I said get UP[.].*counting.*"
+- assertVisible: "Mood: firm"
+- runFlow: _assert_no_date_pill_or_badge.yaml
+- runFlow: _assert_locked_decisions.yaml
+- runFlow: _assert_comeback.yaml
+- takeScreenshot: 27_snooze2_ringing
+- tapOn:
+    text: "Stop alarm"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 10000
+- takeScreenshot: 28_home_after_snooze2_dismiss
+
+# ======================= Snooze 3 (direct) -> comeback dismiss =======================
+- scrollUntilVisible:
+    element:
+      text: "Snooze 3"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Snooze 3"
+- extendedWaitUntil:
+    visible: ".*Snooze 3 of 3[.]"
+    timeout: 10000
+- assertVisible: "IT'S [0-9]+:[0-9]+[.] THREE SNOOZES[?][?] YOU'RE COOKED[.] GET[.] UP[.] NOW!"
+- assertVisible: "Mood: angry"
+# Snooze 3 is the exception: it KEEPS the status badge and date pill.
+- runFlow: _assert_pill_and_badge_snooze3.yaml
+- runFlow: _assert_locked_decisions.yaml
+- runFlow: _assert_comeback.yaml
+- takeScreenshot: 29_snooze3_ringing
+- tapOn:
+    text: "Stop alarm"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 10000
+- takeScreenshot: 30_home_after_snooze3_dismiss

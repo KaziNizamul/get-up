@@ -1,0 +1,59 @@
+appId: app.getup.momscold
+name: 02 voice recording (mic permission, silent mic tolerated)
+# Records ONE take (Sweet) for ~2.5 s, plays it back, and keeps going whatever the simulator mic does.
+# The simulator mic is usually silent or absent on CI runners. Silence is fine; a hard recorder error
+# (alert "Recording failed" / "Could not start recording") is screenshotted and tolerated unless the
+# run is started with -e REQUIRE_RECORDING=1.
+env:
+  REQUIRE_RECORDING: "0"
+---
+- tapOn: "Record Sweet take"
+# Fallback if launchApp permissions did not pre-grant the mic: tap through the iOS alert.
+- runFlow: _system_alerts.yaml
+- runFlow:
+    when:
+      visible: "Stop recording Sweet take"
+    commands:
+      - takeScreenshot: 06_recording_in_progress
+      - runFlow:
+          file: _pause.yaml
+          env:
+            MS: "2500"
+      - tapOn: "Stop recording Sweet take"
+      - extendedWaitUntil:
+          visible: "(Recorded|.*saved.*|Recording failed)"
+          timeout: 10000
+          optional: true
+- runFlow: _system_alerts.yaml
+- runFlow:
+    when:
+      visible: ".*saved.*"
+    commands:
+      - assertVisible: "Recorded"
+      - takeScreenshot: 07_recording_saved
+      # Play the take back, then pause it (audio may be silent; only the UI state is asserted).
+      - tapOn: "Play Sweet take"
+      - runFlow:
+          file: _pause.yaml
+          env:
+            MS: "1000"
+      - takeScreenshot: 08_take_playback
+      - tapOn:
+          text: "Pause Sweet take"
+          optional: true
+- runFlow:
+    when:
+      notVisible: ".*saved.*"
+    commands:
+      - takeScreenshot: 07_recording_NOT_saved_simulator_mic_fallback
+- runFlow:
+    when:
+      true: ${REQUIRE_RECORDING == '1'}
+    commands:
+      - assertVisible:
+          text: ".*saved.*"
+          label: "REQUIRE_RECORDING=1: the Sweet take must be saved"
+- assertVisible:
+    text: "Record Firm take"
+    label: "Other takes still empty"
+- runFlow: _assert_locked_decisions.yaml

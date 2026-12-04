@@ -1,0 +1,16 @@
+appId: app.getup.momscold
+name: locked decisions (negative checks, any screen)
+# Locked decisions that must hold on EVERY screen:
+#  - no guilt meter / money UI (design v2 had "Guilt meter · display only", "of $20 cap", "$0.50"...)
+#  - no live-caption chips (design v3 had "LIVE CAPTIONS · SWEET TONE"; caption CARDS stay)
+#  - no 'Five more minutes' (the snooze 1 caption is "Five minutes already…", which is allowed)
+---
+- assertNotVisible:
+    text: ".*(guilt|accrued|display only|settles|[$] ?[0-9]|of [$]|cap [$]).*"
+    label: "Locked: no guilt meter / money UI"
+- assertNotVisible:
+    text: ".*live captions?.*"
+    label: "Locked: no live-caption chips"
+- assertNotVisible:
+    text: ".*five more minutes.*"
+    label: "Locked: no 'Five more minutes'"

@@ -1,0 +1,81 @@
+appId: app.getup.momscold
+name: 07 real snooze chain - Ring now > Snooze > Snoozed card > ring again x3
+# Walks the in-app flow the way a user would: tap "Snooze" on each ringing screen, land on the
+# "Snoozed. <name> noticed." card, then use the dev-only "DEV: ring again now" to skip the 5 minute wait.
+# Also covers the "Actually, I'm up" dismiss on the snoozed card.
+---
+- scrollUntilVisible:
+    element:
+      text: "Ring now"
+    direction: DOWN
+    timeout: 15000
+- tapOn: "Ring now"
+- extendedWaitUntil:
+    visible: "I'm Up.*"
+    timeout: 10000
+
+# stage 0 -> Snoozed card (next = snooze 1)
+- tapOn:
+    text: "Snooze"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Snoozed[.] .* noticed[.]"
+    timeout: 10000
+- assertVisible: "Rings again as snooze 1.*"
+- assertVisible: "Actually, I'm up"
+- assertVisible: "DEV: ring again now"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 31_snoozed_card_after_ring
+- tapOn: "DEV: ring again now"
+- extendedWaitUntil:
+    visible: ".*Snooze 1 of 3[.]"
+    timeout: 10000
+- runFlow: _assert_no_date_pill_or_badge.yaml
+- runFlow: _assert_comeback.yaml
+
+# stage 1 -> Snoozed card (next = snooze 2)
+- tapOn:
+    text: "Snooze"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Snoozed[.] .* noticed[.]"
+    timeout: 10000
+- assertVisible: "Rings again as snooze 2.*"
+- takeScreenshot: 32_snoozed_card_after_snooze1
+- tapOn: "DEV: ring again now"
+- extendedWaitUntil:
+    visible: ".*Snooze 2 of 3[.]"
+    timeout: 10000
+- runFlow: _assert_no_date_pill_or_badge.yaml
+- runFlow: _assert_comeback.yaml
+
+# stage 2 -> Snoozed card (next = snooze 3, "the angry one")
+- tapOn:
+    text: "Snooze"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Snoozed[.] .* noticed[.]"
+    timeout: 10000
+- assertVisible: "Rings again as snooze 3.*angry one.*"
+- takeScreenshot: 33_snoozed_card_after_snooze2
+- tapOn: "DEV: ring again now"
+- extendedWaitUntil:
+    visible: ".*Snooze 3 of 3[.]"
+    timeout: 10000
+- runFlow: _assert_pill_and_badge_snooze3.yaml
+- runFlow: _assert_comeback.yaml
+
+# stage 3 -> Snooze again stays on snooze 3 ("3+"), then "Actually, I'm up" from the Snoozed card
+- tapOn:
+    text: "Snooze"
+    waitToSettleTimeoutMs: 500
+- extendedWaitUntil:
+    visible: "Snoozed[.] .* noticed[.]"
+    timeout: 10000
+- assertVisible: "Rings again as snooze 3.*"
+- takeScreenshot: 34_snoozed_card_after_snooze3
+- tapOn: "Actually, I'm up"
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 10000
+- takeScreenshot: 35_home_after_actually_im_up

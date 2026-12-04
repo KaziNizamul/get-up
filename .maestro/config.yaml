@@ -1,0 +1,7 @@
+# Maestro workspace config for Get UP (bundle id app.getup.momscold, from app.json).
+# Only the full run is a top-level flow. Everything in subflows/ is pulled in with runFlow
+# and is intentionally NOT matched here (the default "*" glob is non-recursive anyway).
+flows:
+  - "00_*.yaml"
+
+# Output location is set by the workflow with --test-output-dir (see README.md).

@@ -1,0 +1,27 @@
+appId: app.getup.momscold
+name: system and known app alerts
+# Fallback for iOS permission alerts when launchApp `permissions` did not pre-grant them,
+# plus the app's own error alerts (recorded as screenshots so they show up in the report).
+# iOS system alerts are titled '"Get UP" Would Like to ...' (notifications / microphone).
+---
+- runFlow:
+    when:
+      visible: ".*Would Like to.*"
+    commands:
+      - takeScreenshot: system_alert_permission
+      - tapOn:
+          text: "Allow|OK|Allow While Using App|Allow Once"
+          optional: true
+# App-level alerts that should never block the run. Each one is screenshotted first.
+- runFlow:
+    when:
+      visible: "Alarm saved, but not scheduled"
+    commands:
+      - takeScreenshot: app_alert_not_scheduled
+      - tapOn: "OK"
+- runFlow:
+    when:
+      visible: "(Recording failed|Could not start recording|Microphone needed)"
+    commands:
+      - takeScreenshot: app_alert_recording_problem
+      - tapOn: "OK"

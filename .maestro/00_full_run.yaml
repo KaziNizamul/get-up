@@ -1,0 +1,31 @@
+appId: app.getup.momscold
+name: Get UP full run
+tags:
+  - full-run
+env:
+  # -e REQUIRE_RECORDING=1 makes a missing recording a hard failure (default: tolerate a silent/absent sim mic)
+  REQUIRE_RECORDING: "0"
+onFlowComplete:
+  # Runs even when the flow fails, so the video is always finalized.
+  - stopRecording
+---
+# Whole-run video (lands in <test-output-dir>/<session>/<flow>/startRecording/ on Maestro 2.x).
+- startRecording: full_run
+
+# Fresh install every run: not onboarded, no alarms, no recorded takes.
+- launchApp:
+    clearState: true
+    permissions:
+      microphone: allow
+      notifications: allow
+
+- runFlow: subflows/01_onboarding_avatar.yaml      # onboarding + avatar picker
+- runFlow: subflows/02_recording.yaml              # mic permission + record/play a take
+- runFlow: subflows/03_preset_sheet.yaml           # preset sheet, previews, Use this voice
+- runFlow: subflows/04_alarm_create.yaml           # setup: create + save (also Cancel path)
+- runFlow: subflows/05_alarm_edit.yaml             # setup: edit
+- runFlow: subflows/06_dev_panel_ring.yaml         # dev panel: Ring now, Snooze 1/2/3, each dismiss
+- runFlow: subflows/07_snooze_chain.yaml           # Snooze > Snoozed card > ring again chain
+- runFlow: subflows/08_voices_delete_new.yaml      # Voices, delete (cancel + confirm), new alarm, persistence
+
+- stopRecording

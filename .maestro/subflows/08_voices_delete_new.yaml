@@ -1,0 +1,94 @@
+appId: app.getup.momscold
+name: 08 Voices button, delete alarm, new alarm via Skip, persistence
+---
+# ---- "Voices" reopens onboarding for this alarm (no back button in the UI: use the iOS edge-swipe) ----
+- tapOn: "Voices"
+- extendedWaitUntil:
+    visible: "Recruit your"
+    timeout: 8000
+- takeScreenshot: 36_voices_onboarding_for_existing_alarm
+- swipe:
+    start: "1%,50%"
+    end: "85%,50%"
+- runFlow:
+    when:
+      notVisible: "[+] New alarm"
+    commands:
+      # Edge-swipe did not pop the stack: restart the app, it reopens on home (onboarded + configured alarm).
+      - stopApp
+      - launchApp:
+          permissions:
+            microphone: allow
+            notifications: allow
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 15000
+
+# ---- Delete (destructive alert: "Delete alarm?") ----
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete alarm[?]"
+    timeout: 8000
+- takeScreenshot: 37_delete_confirm_alert
+# Cancel first: alarm must survive.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    notVisible: "Delete alarm[?]"
+    timeout: 5000
+- assertVisible: "Cal wakes you.*"
+- tapOn: "Delete"
+- extendedWaitUntil:
+    visible: "Delete alarm[?]"
+    timeout: 8000
+# The alert's destructive "Delete" button. (If the card's own "Delete" is also in the hierarchy the
+# first tap may hit that one; the follow-up block taps the second match.)
+- tapOn: "Delete"
+- runFlow:
+    when:
+      visible: "Delete alarm[?]"
+    commands:
+      - tapOn:
+          text: "Delete"
+          index: 1
+- extendedWaitUntil:
+    notVisible: "Cal wakes you.*"
+    timeout: 8000
+- assertVisible: "[+] New alarm"
+- assertNotVisible:
+    text: "DEV ONLY.*"
+    label: "Dev panel needs a saved alarm, so it disappears after delete"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 38_home_empty_after_delete
+
+# ---- New alarm via "+ New alarm" > Skip (uses the default preset) > Save ----
+- tapOn: "[+] New alarm"
+- extendedWaitUntil:
+    visible: "Recruit your"
+    timeout: 8000
+- takeScreenshot: 39_new_alarm_onboarding
+- tapOn: "Skip"
+- extendedWaitUntil:
+    visible: "New alarm"
+    timeout: 8000
+- takeScreenshot: 40_setup_after_skip
+- tapOn: "Save"
+- runFlow: _system_alerts.yaml
+- extendedWaitUntil:
+    visible: "Get UP.*"
+    timeout: 15000
+- assertVisible: "Dad wakes you.*"
+- assertVisible: "Preset voice . June"
+- takeScreenshot: 41_home_new_alarm_saved
+
+# ---- Persistence: kill + relaunch (no clearState) must land straight on home ----
+- stopApp
+- launchApp:
+    permissions:
+      microphone: allow
+      notifications: allow
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 20000
+- assertVisible: "Dad wakes you.*"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 42_home_after_relaunch_persisted

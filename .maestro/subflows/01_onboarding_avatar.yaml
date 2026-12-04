@@ -1,0 +1,64 @@
+appId: app.getup.momscold
+name: 01 onboarding + avatar picker
+# Screen: src/app/onboarding.tsx ("Recruit your alarm"). Design 01-onboarding-record.png.
+# Fresh install (clearState) is not onboarded, so index redirects to /onboarding.
+---
+- extendedWaitUntil:
+    visible: "Recruit your"
+    timeout: 30000
+- assertNotVisible:
+    text: "[+] New alarm"
+    label: "Fresh install lands on onboarding, not home"
+- assertVisible: "THIS ALARM'S VOICE"
+- assertVisible: "Send them the link.*"
+- assertVisible: "No one around.*"
+- assertVisible: "Set the alarm.*"
+- assertVisible:
+    text: "Needs a take"
+    label: "All three takes start empty"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 01_onboarding_initial
+
+# ---- Avatar picker: Dad (default) / Mom / Grandma / Guardian (radio group) ----
+- assertVisible:
+    text: "Dad"
+    selected: true
+    label: "Dad is selected by default"
+- tapOn: "Mom"
+- assertVisible:
+    text: "Mom"
+    selected: true
+- takeScreenshot: 02_avatar_mom_selected
+- tapOn: "Grandma"
+- assertVisible:
+    text: "Grandma"
+    selected: true
+- takeScreenshot: 03_avatar_grandma_selected
+
+# Guardian reveals the custom label field ("What do you call them?").
+- tapOn: "Guardian"
+- extendedWaitUntil:
+    visible: "What do you call them.*"
+    timeout: 5000
+- tapOn: "Custom label for this guardian"
+- eraseText: 20
+- inputText: "Nana"
+- runFlow:
+    when:
+      visible: "return|done|Done"
+    commands:
+      - tapOn:
+          text: "return|done|Done"
+          optional: true
+- assertVisible:
+    text: "Nana"
+    label: "Custom guardian label shows on the avatar chip"
+- takeScreenshot: 04_avatar_guardian_custom_label
+
+# Back to Dad so later screens read "Dad".
+- tapOn: "Dad"
+- assertNotVisible: "What do you call them.*"
+- assertVisible:
+    text: "Dad"
+    selected: true
+- takeScreenshot: 05_avatar_dad_reselected

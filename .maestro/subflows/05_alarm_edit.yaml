@@ -1,0 +1,41 @@
+appId: app.getup.momscold
+name: 05 alarm edit (wake wheel AM -> PM, save)
+# Edit opens setup with title "Edit alarm". The wake AM/PM wheel has two values, so one upward swipe
+# deterministically lands on PM regardless of swipe length. The home card then shows a standalone "PM".
+---
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit alarm"
+    timeout: 8000
+- takeScreenshot: 19_setup_edit_before
+- swipe:
+    from:
+      text: "Wake up AM or PM.*"
+    direction: UP
+- runFlow:
+    file: _pause.yaml
+    env:
+      MS: "800"
+- takeScreenshot: 20_setup_edit_wake_pm
+- tapOn: "Save"
+- runFlow: _system_alerts.yaml
+- extendedWaitUntil:
+    visible: "Get UP.*"
+    timeout: 15000
+- assertVisible:
+    text: "PM"
+    label: "Wake time edited AM -> PM"
+- assertVisible: "6:30"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 21_home_after_edit
+
+# Edit then Cancel leaves the alarm unchanged.
+- tapOn: "Edit"
+- extendedWaitUntil:
+    visible: "Edit alarm"
+    timeout: 8000
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "[+] New alarm"
+    timeout: 8000
+- assertVisible: "PM"

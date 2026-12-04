@@ -1,0 +1,23 @@
+appId: app.getup.momscold
+name: dismiss button on snooze 1-3 shows a comeback line
+# The lime dismiss button is a Pressable with accessibilityLabel "Stop alarm", so on iOS the
+# visible comeback Text is a CHILD of an accessible element and is hidden from the
+# accessibility tree. Maestro therefore sees "Stop alarm", not the comeback.
+#   1. HARD assert: the dismiss button exists ("Stop alarm").
+#   2. SOFT assert (optional): one of the 15 comebacks from src/lib/comebacks.ts is visible.
+#      It turns green automatically once the button exposes the comeback via
+#      accessibilityLabel/accessibilityValue (see README "testIDs / selectors for Builder").
+# Randomness (never the same twice in a row, drawn from the 15) can't be proven in one run;
+# it is covered by code review of pickComeback() in src/lib/comebacks.ts.
+# `[^a-z]` stands in for the space/newline of the hand-wrapped two-line variants.
+---
+- assertVisible:
+    text: "Stop alarm"
+    label: "Dismiss button present (snooze 1-3)"
+- assertVisible:
+    text: "(Stop it|Stop the[^a-z]lecture|Alright, alright|Okay okay,[^a-z]I get it|I heard you|I.m UP, jeez|Fine, I.m[^a-z]getting up|Chill, I.m[^a-z]awake|Not the lecture[^a-z]again|You win|Enough!!|I.m literally[^a-z]up|Ugh, fine|Can you not|Okaaay, stop)"
+    optional: true
+    label: "Comeback line visible on dismiss button (soft: see note)"
+- assertNotVisible:
+    text: ".*five more minutes.*"
+    label: "Locked: no 'Five more minutes' comeback"

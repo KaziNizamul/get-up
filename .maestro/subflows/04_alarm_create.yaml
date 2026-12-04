@@ -1,0 +1,52 @@
+appId: app.getup.momscold
+name: 04 alarm setup - create + save
+# Screen: src/app/setup.tsx (modal, title "New alarm"). Design 02-alarm-setup.png.
+# Defaults: bedtime 10:00 PM, wake 6:30 AM, escalation sweet > firm > angry.
+---
+- tapOn: "Set the alarm.*"
+- extendedWaitUntil:
+    visible: "New alarm"
+    timeout: 8000
+- assertVisible: "Cancel"
+- assertVisible: "Save"
+- assertVisible: "Wake me up.*"
+- assertVisible: "Bedtime hour.*"
+- assertVisible: "Wake up hour.*"
+- assertVisible: ".*of sleep.*"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 15_setup_new_alarm
+- scrollUntilVisible:
+    element:
+      text: "VOICE ESCALATION.*"
+    direction: DOWN
+    timeout: 10000
+- assertVisible: ".*Rings [+] snooze 1.*"
+- assertVisible: ".*Snooze 2.*"
+- assertVisible: ".*Snooze 3[+].*"
+- takeScreenshot: 16_setup_escalation_list
+# Cancel/dismiss path first: Cancel returns to onboarding, reopen setup, then Save.
+- tapOn: "Cancel"
+- extendedWaitUntil:
+    visible: "Set the alarm.*"
+    timeout: 8000
+- takeScreenshot: 17_setup_cancelled_back_on_onboarding
+- tapOn: "Set the alarm.*"
+- extendedWaitUntil:
+    visible: "New alarm"
+    timeout: 8000
+- tapOn: "Save"
+# Notification permission fallback / "not scheduled" alert on simulator.
+- runFlow: _system_alerts.yaml
+- extendedWaitUntil:
+    visible: "Get UP.*"
+    timeout: 15000
+- assertVisible: "[+] New alarm"
+- assertVisible: "6:30"
+- assertVisible: "AM"
+- assertVisible: "Cal wakes you.*"
+- assertVisible: "Preset voice . Cal"
+- assertVisible: "Edit"
+- assertVisible: "Voices"
+- assertVisible: "Delete"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 18_home_after_save

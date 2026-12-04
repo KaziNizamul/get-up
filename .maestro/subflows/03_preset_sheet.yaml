@@ -1,0 +1,90 @@
+appId: app.getup.momscold
+name: 03 preset voice sheet (previews + Use this voice)
+# Component: src/components/PresetSheet.tsx (RN Modal). Design 08-preset-voice-sheet.png.
+# PresetRow is an accessible Pressable (label "<Name>, <role>. <vibe>") that CONTAINS the preview button.
+# On iOS a nested button inside an accessible parent is not in the accessibility tree, so the preview
+# play button is tapped by POINT inside the row (right edge, vertically centred) instead of by label.
+---
+- tapOn: "No one around.*"
+- extendedWaitUntil:
+    visible: "Pick a stand-in parent"
+    timeout: 8000
+- assertVisible: "Use .* voice"
+- assertVisible: "June, Classic mom.*"
+- assertVisible: "Cal, Classic dad.*"
+- assertVisible: "Bea, .*"
+- assertVisible:
+    text: "June, .*"
+    selected: true
+    label: "June is the default selection"
+- runFlow: _assert_locked_decisions.yaml
+- takeScreenshot: 09_preset_sheet_open
+
+# Preview June, then Cal (starting another preview stops the first).
+- tapOn:
+    text: "June, Classic mom.*"
+    point: "91%,50%"
+- runFlow:
+    file: _pause.yaml
+    env:
+      MS: "1200"
+- takeScreenshot: 10_preset_preview_playing_june
+- tapOn:
+    text: "Cal, Classic dad.*"
+    point: "91%,50%"
+- runFlow:
+    file: _pause.yaml
+    env:
+      MS: "1200"
+- takeScreenshot: 11_preset_preview_playing_cal
+# Stop the preview (tap the same play/pause button again).
+- tapOn:
+    text: "Cal, Classic dad.*"
+    point: "91%,50%"
+
+# Pick Cal (selection is local until "Use this voice").
+- tapOn: "Cal, Classic dad.*"
+- assertVisible:
+    text: "Cal, .*"
+    selected: true
+- takeScreenshot: 12_preset_cal_selected
+
+# Close with X: nothing changes. Reopen: selection starts from the committed preset (June).
+- tapOn: "Close"
+- extendedWaitUntil:
+    notVisible: "Pick a stand-in parent"
+    timeout: 5000
+- assertVisible:
+    text: "No one around.*"
+- takeScreenshot: 13_preset_sheet_closed_no_change
+- tapOn: "No one around.*"
+- extendedWaitUntil:
+    visible: "Pick a stand-in parent"
+    timeout: 8000
+- assertVisible:
+    text: "June, .*"
+    selected: true
+    label: "Reopened sheet starts from the committed voice"
+
+# Select Cal and commit.
+- tapOn: "Cal, Classic dad.*"
+- tapOn: "Use .* voice"
+- extendedWaitUntil:
+    notVisible: "Pick a stand-in parent"
+    timeout: 5000
+- assertVisible:
+    text: "Preset . Cal"
+    label: "Rows show the stand-in preset"
+- assertVisible:
+    text: "stand-in"
+- takeScreenshot: 14_onboarding_after_use_this_voice
+# Stand-in take playback from the onboarding rows.
+- tapOn: "Play Sweet take"
+- runFlow:
+    file: _pause.yaml
+    env:
+      MS: "1000"
+- tapOn:
+    text: "Pause Sweet take"
+    optional: true
+- runFlow: _assert_locked_decisions.yaml

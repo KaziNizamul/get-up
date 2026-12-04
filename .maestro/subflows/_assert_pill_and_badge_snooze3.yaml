@@ -1,0 +1,9 @@
+appId: app.getup.momscold
+name: snooze 3 keeps badge + date pill (design 06, unchanged from v4)
+---
+- assertVisible:
+    text: "SNOOZE 3 / 3"
+    label: "Snooze 3 keeps the status badge"
+- assertVisible:
+    text: "(Mon|Tue|Wed|Thu|Fri|Sat|Sun) . [A-Z][a-z]{2} [0-9]{1,2}"
+    label: "Snooze 3 keeps the date pill"
