@@ -121,7 +121,7 @@ Unnumbered extras appear only if something unexpected pops up: `system_alert_per
 
 ### "Screens 3-5" mapping
 
-The numbers are the design v5 PNG numbers (`/workspace/mom-scold-design/v5/NOTES.md`), not app routes:
+The numbers are the design v5 PNG numbers (`mom-scold-design/v5/NOTES.md`, the design set kept outside this repo), not app routes:
 
 | Design screen | App | Date pill + status badge |
 |---|---|---|

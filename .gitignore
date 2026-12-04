@@ -50,3 +50,6 @@ dist-web/
 artifacts/
 report.xml
 *.mp4
+
+# local web screenshots (scripts/shoot-web.py)
+shots/

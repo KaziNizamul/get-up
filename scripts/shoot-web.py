@@ -1,8 +1,10 @@
-import json, sys, time
+import json, os, sys, time
 from playwright.sync_api import sync_playwright
 
-BASE = "http://localhost:8099"
-OUT = "/workspace/get-up-evidence"
+# Override with env vars: GETUP_WEB_URL (running `pnpm web` server), GETUP_SHOTS_DIR (output folder), CHROME_PATH.
+BASE = os.environ.get("GETUP_WEB_URL", "http://localhost:8099")
+OUT = os.environ.get("GETUP_SHOTS_DIR", "shots")
+os.makedirs(OUT, exist_ok=True)
 alarm = {
   "id": "a1", "who": "dad", "label": "Dad", "bedtime": {"h": 22, "m": 0}, "wake": {"h": 6, "m": 30},
   "escalation": ["sweet", "firm", "angry"], "takes": {}, "presetId": "june", "presetChosen": False,
@@ -27,7 +29,7 @@ def page(c):
 
 which = sys.argv[1:] or ["all"]
 with sync_playwright() as pw:
-    b = pw.chromium.launch(executable_path="/usr/bin/google-chrome", args=["--autoplay-policy=no-user-gesture-required"])
+    b = pw.chromium.launch(executable_path=os.environ.get("CHROME_PATH", "/usr/bin/google-chrome"), args=["--autoplay-policy=no-user-gesture-required"])
     # onboarding + preset sheet
     c = ctx(b, state_onb); p = page(c)
     p.goto(f"{BASE}/onboarding"); p.wait_for_timeout(2500)

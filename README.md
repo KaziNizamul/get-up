@@ -2,7 +2,7 @@
 
 A parent or guardian is your alarm. Record three takes (sweet, firm, angry) or pick a stand-in preset voice; every snooze escalates the voice **and** the screen, up to the snooze-3 meltdown.
 
-- **Design source:** `/workspace/mom-scold-design/v5/` (PNGs 01–08 + NOTES.md). v5 replaced v4: no status badge / date pill on ringing, snooze 1, snooze 2 (snooze 3 keeps both), plus the preset-voice sheet (08).
+- **Design source:** the v5 design set `mom-scold-design/v5/` (PNGs 01–08 + NOTES.md, kept outside this repo). v5 replaced v4: no status badge / date pill on ringing, snooze 1, snooze 2 (snooze 3 keeps both), plus the preset-voice sheet (08).
 - **Stack:** Expo SDK 58 (React Native 0.88, React 19.3), Expo Router, expo-audio, expo-file-system, expo-notifications, AsyncStorage, react-native-svg, expo-linear-gradient, react-native-gesture-handler v3. Managed workflow / CNG: there are no committed `ios/` or `android/` folders; native settings live in `app.json` config plugins.
 - **Package manager:** pnpm only (`pnpm exec`, `pnpm dlx`; never npm/npx). Default isolated `node-linker` (not hoisted).
 
@@ -11,7 +11,7 @@ Expo Go from the App Store (58.0.5, Oct 22 2026) runs **SDK 58 only**; SDK 57 pr
 
 ## Preview on an iPhone (free, no Mac, no paid builds)
 1. Install **Expo Go** from the App Store on the iPhone.
-2. On the box: `cd /workspace/get-up && pnpm exec expo start --tunnel ngrok`
+2. From the repo root: `pnpm exec expo start --tunnel ngrok`
    - `--tunnel` alone now uses Expo's signed tunnel, which requires `expo login` (a free Expo account). `--tunnel ngrok` works anonymously via the bundled `@expo/ngrok` dev dependency.
 3. Open the printed `exp://…exp.direct` URL on the iPhone (scan the QR with the Camera app, or paste the URL into Expo Go → "Enter URL manually").
 4. In the app: record or pick a preset → **Set the alarm** → **Save**. On the home screen, the dashed **DEV ONLY** panel has *Ring now / Snooze 1 / 2 / 3* and *Notify in 10 s* to test the whole ringing flow without waiting for the alarm.
