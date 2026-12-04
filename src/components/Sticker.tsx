@@ -49,7 +49,7 @@ export function Sticker({
 export function Emoji({ ch, size, style }: { ch: string; size: number; style?: StyleProp<ViewStyle> }) {
   return (
     <View pointerEvents="none" accessibilityElementsHidden importantForAccessibility="no-hide-descendants" style={style}>
-      <Text style={{ fontSize: size, lineHeight: size * 1.15 }}>{ch}</Text>
+      <Text style={{ fontSize: size, lineHeight: size }}>{ch}</Text>
     </View>
   );
 }

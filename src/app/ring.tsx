@@ -4,6 +4,7 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Animated, Easing, Platform, Pressable, StyleSheet, Text, useWindowDimensions, View, type ViewStyle } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Dots, Scanlines, Sunburst } from '@/components/Backgrounds';
 import { CursedClock } from '@/components/CursedClock';
@@ -139,26 +140,20 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
   const sh = { transform: [{ translateX: Animated.multiply(shake, 3) }, { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ['-2deg', '2deg'] }) }] };
   return (
     <Animated.View style={[StyleSheet.absoluteFill, { zIndex: 20 }, sh as object]} pointerEvents="none">
-      <Wob stage={stage} wobble={wobble} style={{ left: -2, top: 194, zIndex: 22 }} deg={-14}>
-        <CursedClock level={3} size={104} />
+      <Wob stage={stage} wobble={wobble} style={{ left: 4, top: 200, zIndex: 22 }} deg={-14}>
+        <CursedClock level={3} size={96} />
       </Wob>
-      <Wob stage={stage} wobble={wobble} style={{ left: 12, top: 296 }} deg={-14}>
-        <Emoji ch="📵" size={40} />
+      <Wob stage={stage} wobble={wobble} style={{ left: 14, top: 308 }} deg={-14}>
+        <Emoji ch="📵" size={36} />
       </Wob>
-      <Wob stage={stage} wobble={wobble} style={{ left: 340, top: 278 }} deg={12}>
+      <Wob stage={stage} wobble={wobble} style={{ left: 338, top: 312 }} deg={12}>
         <Emoji ch="💀" size={30} />
       </Wob>
-      <Wob stage={stage} wobble={wobble} style={{ left: 318, top: 306 }} deg={20}>
-        <Emoji ch="☕" size={34} />
-      </Wob>
-      <Wob stage={stage} wobble={wobble} deg={0} style={{ left: 262, top: 286 }}>
-        <Emoji ch="💢" size={28} />
-      </Wob>
-      <Wob stage={stage} wobble={wobble} style={{ left: 6, top: 350, zIndex: 26 }} deg={-6}>
+      <Wob stage={stage} wobble={wobble} style={{ left: 4, top: 352, zIndex: 26 }} deg={-6}>
         <Sticker text={'KID.EXE HAS\nSTOPPED WORKING'} bg={C.cyan} fontSize={10} />
       </Wob>
-      <Wob stage={stage} wobble={wobble} style={{ right: 10, top: 350, zIndex: 26 }} deg={6}>
-        <Sticker text={'L + ratio\n+ still in bed'} bg={C.magenta} color="#fff" borderColor="#000" fontSize={10} />
+      <Wob stage={stage} wobble={wobble} style={{ right: 10, top: 352, zIndex: 26 }} deg={6}>
+        <Sticker text={'L + ratio\n+ still in bed'} bg={C.magenta} color="#000" borderColor="#000" fontSize={10} />
       </Wob>
     </Animated.View>
   );
@@ -222,10 +217,10 @@ function captionLabel(stage: Stage, time: string) {
   ][stage];
 }
 
-function Buttons({ stage, comeback, onSnooze, onDismiss }: { stage: Stage; comeback: Comeback; onSnooze: () => void; onDismiss: () => void }) {
+function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage; comeback: Comeback; onSnooze: () => void; onDismiss: () => void; style?: ViewStyle }) {
   const base: ViewStyle = { height: 68, borderWidth: 2.5, borderColor: C.ink, borderRadius: 18, alignItems: 'center', justifyContent: 'center' };
   return (
-    <View style={abs({ left: 20, top: 708, width: 353, height: 68, flexDirection: 'row', gap: 12 })}>
+    <View style={[abs({ left: 20, top: 708, width: 353, height: 68, flexDirection: 'row', gap: 12, zIndex: 45 }), style]}>
       <Pressable onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint={`${SNOOZE_MINUTES} more minutes. ${SNOOZE_SUB[stage]}`} style={{ flex: 1 }}>
         {({ pressed }) => (
           <View style={[base, { backgroundColor: '#fff' }, pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : hardShadow(3, 3)]}>
@@ -306,6 +301,7 @@ export default function Ring() {
   const alarm = getAlarm(params.alarmId);
   const rm = useReduceMotion();
   const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
 
   const initial = Math.max(0, Math.min(3, Number(params.snooze ?? 0) || 0)) as Stage;
   const [stage, setStage] = useState<Stage>(initial);
@@ -390,7 +386,7 @@ export default function Ring() {
   }, [stage, phase, fade]);
   const pulse = useLoop((v) => seq(v, [1, 0], 600), !rm && stage === 0 && phase === 'ringing');
   const wobble = useLoop((v) => seq(v, [1, -1, 0], 400), !rm && stage === 2 && phase === 'ringing');
-  const shake = useLoop((v) => seq(v, [1, -1, 0.6, -0.6, 0], 100), !rm && stage === 3 && phase === 'ringing');
+  const shake = useLoop((v) => seq(v, [1, -1, 0.6, -0.6, 0], 200), !rm && stage === 3 && phase === 'ringing');
   const burst = useLoop((v) => seq(v, [1, 0], 500), !rm && stage === 3 && phase === 'ringing');
 
   if (!alarm) {
@@ -429,9 +425,15 @@ export default function Ring() {
   }
 
   // Design canvas: 393×852 pt, scaled uniformly to fit, centred.
+  // Do not clamp with Math.max(s, 0.85): at 375×667 that overflows the height (852*0.85=724).
+  // Buttons are drawn in screen space at 68 pt so they don't shrink with the canvas.
   const s = Math.min(W / DW, H / DH);
   const offX = (W - DW * s) / 2;
   const offY = (H - DH * s) / 2;
+  const btnW = 353 * s;
+  const btnH = 68;
+  const btnLeft = offX + 20 * s;
+  const btnTop = Math.min(offY + 708 * s, H - Math.max(insets.bottom, 8) - btnH);
   const acx = 196.5;
   const acy = 292;
   const tFs = [80, 84, 88, 92][stage];
@@ -441,7 +443,7 @@ export default function Ring() {
   const avBg = ['#FFC2D9', '#FFE9A8', '#FFC21A', '#FFE600'][stage];
   const avRot = [0, 0, -2, 5][stage];
   const capBg = ['#fff', '#fff', '#17102B', '#FFE600'][stage];
-  const capRot = [0, -0.5, 1, -2][stage];
+  const capRot = [0, -0.5, 1, -1][stage];
   const shakeT = stage === 3 ? [{ translateX: Animated.multiply(shake, 3) }, { rotate: shake.interpolate({ inputRange: [-1, 1], outputRange: ['-2deg', '2deg'] }) }] : [];
   const pulseScale = pulse.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
   const burstScale = burst.interpolate({ inputRange: [0, 1], outputRange: [1, 1.06] });
@@ -455,7 +457,6 @@ export default function Ring() {
           <>
             <HazardTape animate={!rm} style={abs({ left: -40, top: 220, transform: [{ rotate: '-7deg' }] })} />
             <HazardTape animate={!rm} style={abs({ left: -40, top: 286, transform: [{ rotate: '5deg' }] })} />
-            <HazardTape animate={!rm} height={22} style={abs({ left: -40, top: 92, opacity: 0.9, transform: [{ rotate: '3deg' }] })} />
             {/* Snooze 3 keeps the status badge + date pill (v5) */}
             <View style={abs({ left: 20, top: 60, height: 28, borderRadius: 999, borderWidth: 2, borderColor: '#000', backgroundColor: '#000', paddingHorizontal: 10, justifyContent: 'center', zIndex: 30 })}>
               <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.3, color: C.hazard }}>SNOOZE 3 / 3</Text>
@@ -468,12 +469,12 @@ export default function Ring() {
 
         {/* time */}
         {stage === 3 && (
-          <Animated.View style={abs({ left: 0, width: DW, top: 84, transform: [{ rotate: '-1deg' }, { translateX: 8 }, { translateY: 6 }] })} pointerEvents="none">
-            <Text style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs * 1.1, textAlign: 'center', color: '#000', opacity: 0.35, letterSpacing: 1 }}>{time}</Text>
+          <Animated.View style={abs({ left: 0, width: DW, top: 88, zIndex: 29, transform: [{ rotate: '-1deg' }, { translateX: 8 }, { translateY: 6 }] })} pointerEvents="none">
+            <Text style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs, textAlign: 'center', color: '#000', opacity: 0.35, letterSpacing: 1 }}>{time}</Text>
           </Animated.View>
         )}
         <Animated.View
-          style={[abs({ left: 0, width: DW, top: [88, 86, 84, 84][stage], alignItems: 'center', zIndex: 30 }), { transform: [{ rotate: `${tRot}deg` }, ...shakeT] } as object]}
+          style={[abs({ left: 0, width: DW, top: [88, 86, 84, 88][stage], alignItems: 'center', zIndex: 30 }), { transform: [{ rotate: `${tRot}deg` }, ...shakeT] } as object]}
           accessible
           accessibilityRole="header"
           accessibilityLabel={`${label} is calling. It's ${time}.${stage ? ` Snooze ${stage} of 3.` : ''}`}
@@ -483,7 +484,7 @@ export default function Ring() {
             burst={[0, 1, 3, 6][stage]}
             interval={stage >= 2 ? 1200 : 1500}
             reduceMotion={rm}
-            style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs * 1.1, color: tCol, letterSpacing: 1, textAlign: 'center' }}
+            style={{ fontFamily: F.disp, fontSize: tFs, lineHeight: tFs, color: tCol, letterSpacing: 1, textAlign: 'center' }}
           >
             {time}
           </GlitchText>
@@ -533,20 +534,20 @@ export default function Ring() {
         {/* name tag */}
         <View
           style={[
-            abs({ left: acx - (stage < 3 ? 55 : 76), top: acy + 64, width: stage < 3 ? 110 : 152, zIndex: 22, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] }),
+            abs({ left: acx - (stage < 3 ? 55 : 64), top: acy + 64, width: stage < 3 ? 110 : 128, zIndex: 22, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] }),
             { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, alignItems: 'center' },
             hardShadow(3, 3, C.ink),
           ]}
           pointerEvents="none"
         >
-          <Text numberOfLines={1} style={{ fontFamily: F.chunk, fontSize: 13, color: '#fff' }}>
+          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
             {stage < 3 ? `${label.toUpperCase()} 🔊` : `${label.toUpperCase()} (LOVES U ❤️)`}
           </Text>
         </View>
 
         {/* caption card */}
         <Animated.View
-          style={[abs({ left: 20, top: 397, width: 353, height: stage === 3 ? 86 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
+          style={[abs({ left: 20, top: stage === 3 ? 400 : 397, width: 353, height: stage === 3 ? 88 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
           accessible
           accessibilityLabel={captionLabel(stage, time)}
         >
@@ -556,7 +557,7 @@ export default function Ring() {
         </Animated.View>
 
         {/* waveform */}
-        <View style={abs({ left: 20, top: 530, width: 353, height: 56, zIndex: 25, backgroundColor: stage === 3 ? '#FFE600' : '#fff', borderWidth: 2.5, borderColor: '#000', borderRadius: 14, paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' })}>
+        <View style={abs({ left: 20, top: stage === 3 ? 528 : 530, width: 353, height: 56, zIndex: 25, backgroundColor: stage === 3 ? '#FFE600' : '#fff', borderWidth: 2.5, borderColor: '#000', borderRadius: 14, paddingHorizontal: 10, justifyContent: 'center', overflow: 'hidden' })}>
           <Waveform
             seed={stage}
             amp={[0.75, 0.9, 1, 1][stage]}
@@ -568,13 +569,19 @@ export default function Ring() {
           />
         </View>
 
-        <View style={abs({ left: 20, top: 610, zIndex: 25 })}>
+        <View style={abs({ left: 20, top: stage === 3 ? 608 : 610, zIndex: 25 })}>
           <MoodMeter stage={stage} width={353} reduceMotion={rm} />
         </View>
 
-        <Buttons stage={stage} comeback={comeback} onSnooze={snooze} onDismiss={dismiss} />
+        {stage >= 2 && (
+          <View style={abs({ left: 0, top: 0, width: DW, height: DH, zIndex: 40 })} pointerEvents="none">
+            <Scanlines />
+          </View>
+        )}
       </Animated.View>
-      {stage >= 2 && <Scanlines />}
+      <Animated.View style={{ position: 'absolute', left: btnLeft, top: btnTop, width: btnW, height: btnH, zIndex: 45, opacity: fade }}>
+        <Buttons stage={stage} comeback={comeback} onSnooze={snooze} onDismiss={dismiss} style={{ left: 0, top: 0, width: btnW, height: btnH, gap: 12 * s }} />
+      </Animated.View>
     </View>
   );
 }
