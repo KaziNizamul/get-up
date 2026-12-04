@@ -1,5 +1,6 @@
 import { setAudioModeAsync, useAudioPlayer } from 'expo-audio';
 import * as Haptics from 'expo-haptics';
+import { LinearGradient } from 'expo-linear-gradient';
 import { router, useLocalSearchParams } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -11,7 +12,6 @@ import { CursedClock } from '@/components/CursedClock';
 import { GlitchText } from '@/components/GlitchText';
 import { HazardTape } from '@/components/HazardTape';
 import { MoodMeter } from '@/components/MoodMeter';
-import { Card } from '@/components/Neo';
 import { ParentAvatar } from '@/components/ParentAvatar';
 import { Starburst } from '@/components/Starburst';
 import { Emoji, Sticker } from '@/components/Sticker';
@@ -300,35 +300,183 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
   );
 }
 
-function Snoozed({ alarm, until, nextStage, notifOff, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: number; notifOff: boolean; onRingNow: () => void; onDismiss: () => void }) {
+const SN_BG = ['#FFD9E6', '#FFE9A8', '#FFB066', '#FF6B5B'];
+const SN_DOT = ['#FF2E88', '#FF8A1F', '#FF2A1F', '#FF00A8'];
+const SN_DOT_OP = [0.22, 0.22, 0.18, 0.2];
+const SN_AV_BG = ['#FFC2D9', '#FFE9A8', '#FFC21A', '#FFE600'];
+const SN_AV_ROT = [0, 0, -2, 4];
+const SN_TONE_POS: Record<Tone, number> = { sweet: 10, firm: 66, angry: 94 };
+const SN_TONE_FACE: Record<Tone, string> = { sweet: '🙂', firm: '😠', angry: '🤬' };
+
+/** Label-independent stickers for the snoozed screen (no guardian name inside, so long names can't break them). */
+function SnoozedStickers({ v }: { v: number }) {
+  const pin = (style: ViewStyle, deg: number, child: ReactNode) => (
+    <View style={[abs({ zIndex: 4, ...style }), { transform: [{ rotate: `${deg}deg` }] } as object]} pointerEvents="none">
+      {child}
+    </View>
+  );
+  if (v === 0) return pin({ left: 12, top: 392 }, -6, <Sticker text={"they're patient.\nfor now."} bg={C.lime} fontSize={11} />);
+  if (v === 1)
+    return (
+      <>
+        {pin({ left: 14, top: 392 }, -6, <Sticker text={'they wrote\nit down 📝'} fontSize={11} />)}
+        {pin({ left: 336, top: 378 }, 8, <Emoji ch="👀" size={36} />)}
+      </>
+    );
+  if (v === 2)
+    return (
+      <>
+        {pin({ left: 10, top: 386 }, -4, <Sticker text={'they.exe\nloading… ▓▓░'} bg={C.cyan} fontSize={11} />)}
+        {pin({ left: 330, top: 372 }, 14, <Emoji ch="☝️" size={38} />)}
+        {pin({ left: 276, top: 428 }, 6, <Sticker text="one… two…" bg={C.hazard} borderColor="#000" fontSize={12} />)}
+      </>
+    );
+  return (
+    <>
+      {pin({ left: 10, top: 384 }, -4, <Sticker text={"it's not\na drill"} bg={C.cyan} fontSize={11} />)}
+      {pin({ left: 326, top: 370 }, 10, <Emoji ch="💢" size={38} />)}
+      {pin({ left: 252, top: 424 }, 6, <Sticker text={'kid.exe stopped\nworking'} bg={C.magenta} color="#000" borderColor="#000" fontSize={11} />)}
+    </>
+  );
+}
+
+/**
+ * Snoozed countdown (design 09). Same 393×852 canvas as the ring screens. The look follows the snooze COUNT
+ * (v = min(3, count)); the NEXT UP card shows the TONE that will play next (reorder-safe).
+ */
+function Snoozed({ alarm, count, until, notifOff, onRingNow, onDismiss }: { alarm: Alarm; count: number; until: number; notifOff: boolean; onRingNow: () => void; onDismiss: () => void }) {
+  const rm = useReduceMotion();
+  const { width: W, height: H } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500);
     return () => clearInterval(id);
   }, []);
   const left = Math.max(0, Math.ceil((until - now) / 1000));
+  const v = Math.min(3, count);
+  const nextTone = toneForStage(alarm, count + 1);
+  const label = alarm.label;
+
+  const s = Math.min(W / DW, H / DH);
+  const offX = (W - DW * s) / 2;
+  const offY = (H - DH * s) / 2;
+  const btnH = 68;
+  const btnTop = Math.min(offY + 708 * s, H - Math.max(insets.bottom, 8) - btnH);
+
+  // VoiceOver hears the remaining time at 15 s granularity instead of every tick.
+  const spoken = Math.ceil(left / 15) * 15;
+  const groupLabel = `${Math.floor(spoken / 60)} minutes ${spoken % 60} seconds until ${label} calls back. Next: ${nextTone}.`;
+  const gOff = [1.5, 3, 6, 10][v];
+  const barW = 353 - 28 - 5; // card inner width minus the bar's own borders
+  const pct = SN_TONE_POS[nextTone] / 100;
+  const legend = { fontFamily: F.chunk, fontSize: 10.5, letterSpacing: 0.8, color: C.ink };
+
   return (
-    <View style={[StyleSheet.absoluteFill, { backgroundColor: C.cream, alignItems: 'center', justifyContent: 'center', padding: 24 }]}>
-      <Dots color={C.ink} opacity={0.07} size={20} r={2.2} />
-      <Card style={{ padding: 20, width: '100%', maxWidth: 360, alignItems: 'center' }}>
-        <Text style={{ fontFamily: F.chunk, fontSize: 24, color: C.ink, textAlign: 'center' }}>Snoozed. {alarm.label} noticed.</Text>
-        <Text accessibilityLiveRegion="polite" style={{ fontFamily: F.disp, fontSize: 64, color: C.ink, marginVertical: 8, fontVariant: ['tabular-nums'] }}>
-          {Math.floor(left / 60)}:{String(left % 60).padStart(2, '0')}
-        </Text>
-        <Text style={{ fontSize: 14, fontWeight: '600', color: C.inkSoft, textAlign: 'center' }}>
-          Rings again as snooze {nextStage}
-          {nextStage >= 3 ? ' (the angry one)' : ''}.{' '}
-          {notifOff ? "Notifications are off, so I can't call you back if you leave. Keep this screen open, or turn notifications on in Settings." : 'Keep the app open, or the notification will bring you back.'}
-        </Text>
-        <Pressable onPress={onDismiss} accessibilityRole="button" style={[{ marginTop: 16, height: 52, alignSelf: 'stretch', borderRadius: 18, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }, hardShadow(3, 3)]}>
-          <Text style={{ fontSize: 18, fontWeight: '800', color: '#000' }}>Actually, I&apos;m up</Text>
-        </Pressable>
+    <View style={{ flex: 1, backgroundColor: SN_BG[v] }}>
+      <StatusBar style="dark" />
+      <View style={StyleSheet.absoluteFill}>
+        <Dots color={SN_DOT[v]} opacity={SN_DOT_OP[v]} size={24} r={5} />
+      </View>
+      <View style={{ position: 'absolute', left: offX, top: offY, width: DW, height: DH, transform: [{ scale: s }], transformOrigin: 'top left' } as object}>
+        {v === 3 && <HazardTape animate={false} width={DW + 80} height={18} style={abs({ left: -40, top: 54, zIndex: 0, transform: [{ rotate: '-1.5deg' }] })} />}
+
+        {/* headline */}
+        <View style={abs({ left: 20, width: 353, top: 88, alignItems: 'center', zIndex: 3 })} accessible accessibilityRole="header" accessibilityLabel={`Snoozed. ${label} noticed.`}>
+          <Text style={{ fontFamily: F.chunk, fontSize: 28, lineHeight: 32, letterSpacing: -0.4, color: C.ink, textAlign: 'center' }}>Snoozed.</Text>
+          <View style={{ flexDirection: 'row', maxWidth: 353 }}>
+            <Text numberOfLines={1} ellipsizeMode="tail" style={{ flexShrink: 1, fontFamily: F.chunk, fontSize: 28, lineHeight: 32, letterSpacing: -0.4, color: C.ink }}>
+              {label}
+            </Text>
+            <Text numberOfLines={1} style={{ flexShrink: 0, fontFamily: F.chunk, fontSize: 28, lineHeight: 32, letterSpacing: -0.4, color: C.ink }}>{'\u00A0'}noticed.</Text>
+          </View>
+        </View>
+
+        {/* countdown */}
+        <View
+          style={abs({ left: 0, width: DW, top: 166, alignItems: 'center', zIndex: 3, transform: [{ rotate: `${[0, -1, -2, -3][v]}deg` }] })}
+          accessible
+          accessibilityLabel={groupLabel}
+        >
+          <View accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            <GlitchText
+              offset={gOff}
+              burst={[0, 1, 3, 5][v]}
+              interval={1500}
+              reduceMotion={rm}
+              style={{ fontFamily: F.disp, fontSize: 128, lineHeight: 128, letterSpacing: 1, color: C.ink, textAlign: 'center', fontVariant: ['tabular-nums'] }}
+            >
+              {`${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`}
+            </GlitchText>
+          </View>
+        </View>
+        <View style={abs({ left: 20, width: 353, top: 302, alignItems: 'center', zIndex: 3 })} pointerEvents="none">
+          <Text numberOfLines={1} style={{ fontSize: 15, fontWeight: '700', color: C.ink }}>until {label} calls back</Text>
+        </View>
+        {notifOff && (
+          <View style={abs({ left: 20, width: 353, top: 324, alignItems: 'center', zIndex: 3 })} pointerEvents="none">
+            <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: '600', color: C.ink }}>Notifications off. Keep this screen open.</Text>
+          </View>
+        )}
+
+        {/* parent avatar */}
+        <View style={abs({ left: 136, top: 346, width: 122, height: 122, borderRadius: 61, backgroundColor: SN_AV_BG[v], borderWidth: 4, borderColor: '#000', overflow: 'hidden', alignItems: 'center', zIndex: 3, transform: [{ rotate: `${SN_AV_ROT[v]}deg` }] })} pointerEvents="none">
+          <ParentAvatar who={alarm.who} mood={nextTone} size={114} />
+        </View>
+        <SnoozedStickers v={v} />
+
+        {/* next tone card */}
+        <View
+          style={[abs({ left: 20, top: 508, width: 353, height: 156, backgroundColor: '#fff', borderWidth: 2.5, borderColor: C.ink, borderRadius: 20, paddingVertical: 12, paddingHorizontal: 14, zIndex: 3 }), hardShadow(4, 4, C.ink)]}
+          accessible
+          accessibilityLabel={`Next up: ${nextTone}`}
+        >
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' }}>
+            <View style={{ backgroundColor: '#000', borderRadius: 7, paddingHorizontal: 8, height: 20, justifyContent: 'center' }}>
+              <Text style={{ fontSize: 11, fontWeight: '800', letterSpacing: 0.8, color: C.lime }}>NEXT UP</Text>
+            </View>
+            <Text style={{ fontSize: 26, lineHeight: 32, marginTop: -4 }}>{SN_TONE_FACE[nextTone]}</Text>
+          </View>
+          <View style={{ height: 52, justifyContent: 'center', alignItems: 'flex-start' }}>
+            <GlitchText offset={Math.max(1.5, gOff / 2)} burst={[0, 0, 2, 3][v]} interval={1500} reduceMotion={rm} style={{ fontFamily: F.chunk, fontSize: 44, lineHeight: 48, color: C.ink }}>
+              {nextTone.toUpperCase()}
+            </GlitchText>
+          </View>
+          <View style={{ height: 14, marginTop: 2 }}>
+            <Text style={[legend, abs({ left: 0 })]}>SWEET</Text>
+            <Text style={[legend, abs({ left: 0.66 * barW - 30, width: 60 }), { textAlign: 'center' }]}>FIRM</Text>
+            <Text style={[legend, abs({ right: 0 })]}>ANGRY</Text>
+          </View>
+          <View style={{ height: 22, marginTop: 6 }}>
+            <LinearGradient
+              colors={['#FFB3CF', '#FFD23F', '#FF7A1A', '#FF1F3D']}
+              locations={[0, 0.35, 0.65, 1]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 0 }}
+              style={{ height: 22, borderRadius: 11, borderWidth: 2.5, borderColor: '#000' }}
+            />
+            <View style={abs({ left: pct * barW - 7 + 2.5, top: -3, width: 14, height: 28, borderRadius: 7, backgroundColor: C.ink, borderWidth: 2, borderColor: '#fff' })} />
+          </View>
+        </View>
+
         {__DEV__ && (
-          <Pressable onPress={onRingNow} accessibilityRole="button" style={{ marginTop: 10, height: 44, justifyContent: 'center' }}>
-            <Text style={{ fontWeight: '800', color: C.pinkText }}>DEV: ring again now</Text>
+          <Pressable onPress={onRingNow} accessibilityRole="button" style={abs({ left: 20, top: 674, width: 353, height: 30, alignItems: 'center', justifyContent: 'center', zIndex: 5 })}>
+            <Text style={{ fontWeight: '800', color: C.pinkText, fontSize: 12 }}>DEV: ring again now</Text>
           </Pressable>
         )}
-      </Card>
+      </View>
+
+      <View style={{ position: 'absolute', left: offX + 20 * s, top: btnTop, width: 353 * s, height: btnH, zIndex: 45 }}>
+        <Pressable
+          onPress={onDismiss}
+          accessibilityRole="button"
+          accessibilityLabel="Actually, I'm up. Stops the alarm."
+          style={[{ flex: 1, borderRadius: 18, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }, hardShadow(3, 3)]}
+        >
+          <Text style={{ fontSize: 22, fontWeight: '800', letterSpacing: -0.3, color: '#000' }}>Actually, I&apos;m up</Text>
+          <Text style={{ fontSize: 11, fontWeight: '700', color: '#000', opacity: 0.75 }}>stops the alarm</Text>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -471,7 +619,7 @@ export default function Ring() {
   };
 
   if (phase === 'snoozed') {
-    return <Snoozed alarm={alarm} until={until} nextStage={count + 1} notifOff={notifOff} onRingNow={ringAgain} onDismiss={dismiss} />;
+    return <Snoozed alarm={alarm} count={count} until={until} notifOff={notifOff} onRingNow={ringAgain} onDismiss={dismiss} />;
   }
 
   // Design canvas: 393×852 pt, scaled uniformly to fit, centred.
