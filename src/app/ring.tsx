@@ -25,7 +25,7 @@ import { C, F, hardShadow } from '@/lib/theme';
 import { addMinutes, clockText, dateChip, SNOOZE_MINUTES } from '@/lib/time';
 import type { Alarm, Mood, Stage, Tone } from '@/lib/types';
 import { ND, useReduceMotion } from '@/lib/useReduceMotion';
-import { SHOW_DEV } from '@/lib/e2e';
+import { IS_E2E, SHOW_DEV } from '@/lib/e2e';
 
 const DW = 393;
 const DH = 852;
@@ -283,7 +283,9 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
         onPress={onDismiss}
         accessibilityRole="button"
         accessibilityLabel={stage === 0 ? "I'm Up" : 'Stop alarm'}
-        accessibilityValue={stage === 0 ? undefined : { text: comeback }}
+        // VoiceOver reads only "Stop alarm" (design NOTES: don't announce the joke line). E2E builds expose the comeback
+        // as the accessibility value so Maestro can assert it; dev and store builds don't.
+        accessibilityValue={IS_E2E && stage !== 0 ? { text: comeback } : undefined}
         accessibilityHint={stage === 0 ? 'Stops the alarm' : undefined}
         style={{ flex: 1.25 }}
       >
@@ -297,6 +299,7 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
             ) : (
               <>
                 <Text
+                  testID="ring-comeback"
                   numberOfLines={2}
                   adjustsFontSizeToFit
                   minimumFontScale={0.8}

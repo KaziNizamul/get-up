@@ -139,7 +139,7 @@ Date pill regex: `(Mon|Tue|Wed|Thu|Fri|Sat|Sun) . [A-Z][a-z]{2} [0-9]{1,2}` (pro
 
 Maestro on iOS reads the accessibility tree. A `Pressable` that sets `accessibilityLabel` makes its children invisible to Maestro.
 
-* **Dismiss button on snooze 1-3**: label is "Stop alarm", so the comeback text is not visible to Maestro. The hard assertion is the button; the comeback assertion is `optional` and screenshots show the line.
+* **Dismiss button on snooze 1-3**: label is "Stop alarm". Only E2E builds (`EXPO_PUBLIC_E2E=1`, as CI builds them) expose the comeback as the button's `accessibilityValue`; dev and store builds don't, so VoiceOver never reads the joke line (design NOTES). The hard assertion is the button; the comeback assertion stays `optional` and screenshots show the line. The visible comeback `Text` has `testID="ring-comeback"` (reachable on web; on iOS it sits inside the accessible button, so use the value).
 * **Preset rows**: `PresetRow` is an accessible Pressable with a nested preview button, so the preview button is tapped by point (`point: "91%,50%"`) inside the row; the "SELECTED"/"Previewing" chips are checked through the `selected` state and screenshots.
 * **"Use this voice"**: its `accessibilityLabel` is `Use <Name>’s voice`, so the flow taps `Use .* voice`.
 * **Delete confirm**: the system alert's "Delete" and the card's "Delete" button share a label; the flow taps `Delete`, then `Delete` with `index: 1` if the alert is still up.
