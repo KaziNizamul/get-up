@@ -7,7 +7,7 @@ import { Dots } from '@/components/Backgrounds';
 import { EscalationList } from '@/components/EscalationList';
 import { Emoji, Sticker } from '@/components/Sticker';
 import { TimeWheel } from '@/components/TimeWheel';
-import { scheduleAlarm } from '@/lib/notifications';
+import { scheduleAlarm, showNotificationsOffAlert } from '@/lib/notifications';
 import { useAlarms } from '@/lib/store';
 import { C, F } from '@/lib/theme';
 import { formatDuration, sleepMinutes } from '@/lib/time';
@@ -37,8 +37,9 @@ export default function Setup() {
     setSaving(true);
     const next = { ...alarm, bedtime: bed, wake, escalation: order, enabled: true };
     let ids: string[] = [];
+    let blocked = false;
     try {
-      ids = await scheduleAlarm(next);
+      ({ ids, blocked } = await scheduleAlarm(next));
     } catch (e) {
       Alert.alert('Alarm saved, but not scheduled', String((e as Error)?.message ?? e));
     }
@@ -47,6 +48,7 @@ export default function Setup() {
     setSaving(false);
     if (router.canDismiss()) router.dismissAll();
     router.replace('/home');
+    if (blocked) showNotificationsOffAlert();
   };
 
   return (

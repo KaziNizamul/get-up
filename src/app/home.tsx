@@ -1,17 +1,19 @@
 import { router } from 'expo-router';
-import { Alert, Pressable, ScrollView, Switch, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Alert, Linking, Pressable, ScrollView, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Dots } from '@/components/Backgrounds';
 import { Card, Chip, NeoButton } from '@/components/Neo';
 import { ParentAvatar } from '@/components/ParentAvatar';
 import { Sticker } from '@/components/Sticker';
-import { cancelIds, scheduleAlarm, scheduleSnooze } from '@/lib/notifications';
+import { cancelIds, ensurePermission, scheduleAlarm, scheduleSnooze, showNotificationsOffAlert } from '@/lib/notifications';
 import { presetById } from '@/lib/presets';
 import { useAlarms } from '@/lib/store';
 import { C, F, hardShadow } from '@/lib/theme';
 import { clockText, to12 } from '@/lib/time';
 import { TONES, type Alarm } from '@/lib/types';
+import { useNotificationPermission } from '@/lib/useNotificationPermission';
 
 function voiceSummary(a: Alarm) {
   const rec = TONES.filter((t) => a.takes[t]).length;
@@ -26,10 +28,47 @@ function AlarmCard({ a }: { a: Alarm }) {
   const w = to12(a.wake);
   const b = to12(a.bedtime);
 
+  const perm = useNotificationPermission();
+  const warn = a.enabled && (perm.state === 'denied' || perm.state === 'undetermined');
+
   const toggle = async (on: boolean) => {
     const next = { ...a, enabled: on };
-    const ids = on ? await scheduleAlarm(next).catch(() => []) : (await cancelIds(a.notificationIds), []);
+    let ids: string[] = [];
+    if (on) {
+      const r = await scheduleAlarm(next).catch(() => ({ ids: [] as string[], blocked: false }));
+      ids = r.ids;
+      if (r.blocked) showNotificationsOffAlert();
+    } else {
+      await cancelIds(a.notificationIds);
+    }
     updateAlarm(a.id, { enabled: on, notificationIds: ids });
+    perm.refresh();
+  };
+
+  // Notifications were off and just got allowed (banner button, or back from Settings): schedule this alarm now.
+  const healing = useRef(false);
+  useEffect(() => {
+    if (perm.state !== 'granted' || !a.enabled || a.notificationIds.length > 0 || healing.current) return;
+    healing.current = true;
+    scheduleAlarm(a)
+      .then((r) => {
+        if (r.ids.length) updateAlarm(a.id, { notificationIds: r.ids });
+      })
+      .catch(() => {})
+      .finally(() => {
+        healing.current = false;
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [perm.state, a.enabled, a.notificationIds.length]);
+
+  const fixNotifications = async () => {
+    if (perm.canAskAgain) {
+      // iOS still lets us show the system prompt.
+      await ensurePermission();
+      perm.refresh();
+    } else {
+      Linking.openSettings().catch(() => {});
+    }
   };
 
   return (
@@ -56,6 +95,26 @@ function AlarmCard({ a }: { a: Alarm }) {
           accessibilityLabel={`Alarm at ${clockText(a.wake)} ${w.ampm}`}
         />
       </View>
+      {warn && (
+        <View
+          accessible
+          accessibilityRole="alert"
+          style={{ marginTop: 10, padding: 10, borderRadius: 14, borderWidth: 2, borderColor: C.ink, backgroundColor: '#FFF1C2' }}
+        >
+          <Text style={{ fontSize: 14, fontWeight: '800', color: C.ink }}>⚠️ Notifications are off</Text>
+          <Text style={{ fontSize: 13, fontWeight: '500', lineHeight: 18, color: C.inkSoft, marginTop: 2 }}>
+            {a.label} can&apos;t wake you up until notifications are allowed. It only takes a second to fix.
+          </Text>
+          <Pressable
+            onPress={fixNotifications}
+            accessibilityRole="button"
+            accessibilityLabel={perm.canAskAgain ? 'Turn on notifications' : 'Open Settings to turn on notifications'}
+            style={{ marginTop: 8, height: 44, borderRadius: 12, borderWidth: 2, borderColor: C.ink, backgroundColor: '#fff', alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Text style={{ fontSize: 15, fontWeight: '800', color: C.pinkText }}>{perm.canAskAgain ? 'Turn on notifications' : 'Open Settings'}</Text>
+          </Pressable>
+        </View>
+      )}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
         <Chip text={voiceSummary(a)} bg={C.lime} height={24} fontSize={10.5} />
         <Chip text={a.escalation.join(' → ')} height={24} fontSize={10.5} />

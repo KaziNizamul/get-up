@@ -6,7 +6,7 @@
  * AlarmKit (iOS 26+) in a development build.
  */
 import * as Notifications from 'expo-notifications';
-import { Platform } from 'react-native';
+import { Alert, Linking, Platform } from 'react-native';
 
 import { TONE_SCRIPT } from './copy';
 import { SNOOZE_MINUTES } from './time';
@@ -32,14 +32,39 @@ export function configureNotificationHandler() {
   });
 }
 
+export type PermState = 'granted' | 'denied' | 'undetermined' | 'unsupported';
+export type PermInfo = { state: PermState; canAskAgain: boolean };
+
+/** Current notification permission, without prompting. 'unsupported' on web (nothing is ever scheduled there). */
+export async function getPermissionState(): Promise<PermInfo> {
+  if (!supported) return { state: 'unsupported', canAskAgain: false };
+  const cur = await Notifications.getPermissionsAsync();
+  if (cur.granted) return { state: 'granted', canAskAgain: true };
+  return { state: cur.canAskAgain && cur.status === Notifications.PermissionStatus.UNDETERMINED ? 'undetermined' : 'denied', canAskAgain: cur.canAskAgain };
+}
+
+/** Asks for permission when iOS still allows it. Returns true if notifications can be delivered. */
 export async function ensurePermission(): Promise<boolean> {
   if (!supported) return false;
   const cur = await Notifications.getPermissionsAsync();
   if (cur.granted) return true;
+  if (!cur.canAskAgain) return false;
   const req = await Notifications.requestPermissionsAsync({
     ios: { allowAlert: true, allowSound: true, allowBadge: false },
   });
   return req.granted;
+}
+
+/** Friendly heads-up when an alarm is on but iOS notifications are off (the alarm can't ring without them). */
+export function showNotificationsOffAlert() {
+  Alert.alert(
+    'Notifications are off',
+    'Your alarm is saved, but it can only ring if notifications are allowed. Turn them on in Settings and it will start working again.',
+    [
+      { text: 'Not now', style: 'cancel' },
+      { text: 'Open Settings', onPress: () => Linking.openSettings().catch(() => {}) },
+    ],
+  );
 }
 
 export async function cancelIds(ids: string[]) {
@@ -47,12 +72,15 @@ export async function cancelIds(ids: string[]) {
   await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }
 
-/** Daily local notification at the wake time. Returns the new notification ids. */
-export async function scheduleAlarm(alarm: Alarm): Promise<string[]> {
-  if (!supported) return [];
+/**
+ * Daily local notification at the wake time. Returns the new notification ids, and `blocked: true` when the alarm
+ * is on but iOS notification permission is denied (nothing could be scheduled), so callers can warn the user.
+ */
+export async function scheduleAlarm(alarm: Alarm): Promise<{ ids: string[]; blocked: boolean }> {
+  if (!supported) return { ids: [], blocked: false };
   await cancelIds(alarm.notificationIds);
-  if (!alarm.enabled) return [];
-  if (!(await ensurePermission())) return [];
+  if (!alarm.enabled) return { ids: [], blocked: false };
+  if (!(await ensurePermission())) return { ids: [], blocked: true };
   const id = await Notifications.scheduleNotificationAsync({
     content: {
       title: `${alarm.label} is calling ⏰`,
@@ -63,7 +91,7 @@ export async function scheduleAlarm(alarm: Alarm): Promise<string[]> {
     },
     trigger: { type: Notifications.SchedulableTriggerInputTypes.DAILY, hour: alarm.wake.h, minute: alarm.wake.m },
   });
-  return [id];
+  return { ids: [id], blocked: false };
 }
 
 /** One-shot snooze notification, SNOOZE_MINUTES from now (or `seconds` for dev testing). */

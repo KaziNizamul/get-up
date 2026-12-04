@@ -18,7 +18,7 @@ import { Emoji, Sticker } from '@/components/Sticker';
 import { Waveform } from '@/components/Waveform';
 import { COMEBACK_WRAP, pickComeback, type Comeback } from '@/lib/comebacks';
 import { angryCaption, SNOOZE_SUB } from '@/lib/copy';
-import { cancelIds, scheduleSnooze } from '@/lib/notifications';
+import { cancelIds, getPermissionState, scheduleSnooze } from '@/lib/notifications';
 import { useAlarms } from '@/lib/store';
 import { sourceForTone, toneForStage } from '@/lib/takes';
 import { C, F, hardShadow } from '@/lib/theme';
@@ -263,7 +263,7 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
   );
 }
 
-function Snoozed({ alarm, until, nextStage, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: Stage; onRingNow: () => void; onDismiss: () => void }) {
+function Snoozed({ alarm, until, nextStage, notifOff, onRingNow, onDismiss }: { alarm: Alarm; until: number; nextStage: Stage; notifOff: boolean; onRingNow: () => void; onDismiss: () => void }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
     const id = setInterval(() => setNow(Date.now()), 500);
@@ -280,7 +280,8 @@ function Snoozed({ alarm, until, nextStage, onRingNow, onDismiss }: { alarm: Ala
         </Text>
         <Text style={{ fontSize: 14, fontWeight: '600', color: C.inkSoft, textAlign: 'center' }}>
           Rings again as snooze {Math.min(nextStage, 3)}
-          {nextStage >= 3 ? ' (the angry one)' : ''}. Keep the app open, or the notification will bring you back.
+          {nextStage >= 3 ? ' (the angry one)' : ''}.{' '}
+          {notifOff ? "Notifications are off, so I can't call you back if you leave. Keep this screen open, or turn notifications on in Settings." : 'Keep the app open, or the notification will bring you back.'}
         </Text>
         <Pressable onPress={onDismiss} accessibilityRole="button" style={[{ marginTop: 16, height: 52, alignSelf: 'stretch', borderRadius: 18, borderWidth: 2.5, borderColor: C.ink, backgroundColor: C.lime, alignItems: 'center', justifyContent: 'center' }, hardShadow(3, 3)]}>
           <Text style={{ fontSize: 18, fontWeight: '800', color: '#000' }}>Actually, I&apos;m up</Text>
@@ -307,6 +308,7 @@ export default function Ring() {
   const [stage, setStage] = useState<Stage>(initial);
   const [phase, setPhase] = useState<'ringing' | 'snoozed'>('ringing');
   const [until, setUntil] = useState(0);
+  const [notifOff, setNotifOff] = useState(false);
   const [comeback, setComeback] = useState<Comeback>(() => pickComeback(lastComeback));
   const snoozeIds = useRef<string[]>([]);
 
@@ -407,9 +409,11 @@ export default function Ring() {
   const snooze = async () => {
     const next = Math.min(3, stage + 1);
     setUntil(Date.now() + SNOOZE_MINUTES * 60_000);
+    setNotifOff(false);
     setPhase('snoozed');
     const id = await scheduleSnooze(alarm, next).catch(() => null);
     if (id) snoozeIds.current.push(id);
+    else if (Platform.OS !== 'web') setNotifOff((await getPermissionState().catch(() => null))?.state !== 'granted');
   };
 
   const dismiss = () => {
@@ -421,7 +425,7 @@ export default function Ring() {
   };
 
   if (phase === 'snoozed') {
-    return <Snoozed alarm={alarm} until={until} nextStage={Math.min(3, stage + 1) as Stage} onRingNow={ringAgain} onDismiss={dismiss} />;
+    return <Snoozed alarm={alarm} until={until} nextStage={Math.min(3, stage + 1) as Stage} notifOff={notifOff} onRingNow={ringAgain} onDismiss={dismiss} />;
   }
 
   // Design canvas: 393×852 pt, scaled uniformly to fit, centred.
