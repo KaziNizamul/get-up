@@ -72,6 +72,13 @@ export async function cancelIds(ids: string[]) {
   await Promise.all(ids.map((id) => Notifications.cancelScheduledNotificationAsync(id).catch(() => {})));
 }
 
+/** Cancel every scheduled alarm/snooze notification and clear delivered ones (used by Reset). */
+export async function cancelAllAlarmNotifications() {
+  if (!supported) return;
+  await Notifications.cancelAllScheduledNotificationsAsync().catch(() => {});
+  await Notifications.dismissAllNotificationsAsync().catch(() => {});
+}
+
 /**
  * Daily local notification at the wake time. Returns the new notification ids, and `blocked: true` when the alarm
  * is on but iOS notification permission is denied (nothing could be scheduled), so callers can warn the user.

@@ -1,6 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
+import { cancelAllAlarmNotifications } from './notifications';
 import { deleteAlarmFiles } from './takes';
 import type { Alarm, Who } from './types';
 import { WHO_LABEL } from './types';
@@ -103,6 +104,7 @@ export function AlarmProvider({ children }: { children: ReactNode }) {
       setOnboarded: (v) => setState((s) => ({ ...s, onboarded: v })),
       setLastComeback: (c) => setState((s) => ({ ...s, lastComeback: c })),
       resetAll: async () => {
+        await cancelAllAlarmNotifications();
         state.alarms.forEach((a) => deleteAlarmFiles(a.id));
         setState(EMPTY);
       },
