@@ -17,13 +17,13 @@ import { Starburst } from '@/components/Starburst';
 import { Emoji, Sticker } from '@/components/Sticker';
 import { Waveform } from '@/components/Waveform';
 import { COMEBACK_WRAP, pickComeback, type Comeback } from '@/lib/comebacks';
-import { angryCaption, snoozeWord, SNOOZE_SUB } from '@/lib/copy';
+import { angryCaption, snoozeWord, SNOOZE_SUB, TONE_SCRIPT } from '@/lib/copy';
 import { cancelIds, getPermissionState, scheduleSnooze } from '@/lib/notifications';
 import { useAlarms } from '@/lib/store';
 import { sourceForTone, toneForStage } from '@/lib/takes';
 import { C, F, hardShadow } from '@/lib/theme';
 import { addMinutes, clockText, dateChip, SNOOZE_MINUTES } from '@/lib/time';
-import type { Alarm, Mood, Stage } from '@/lib/types';
+import type { Alarm, Mood, Stage, Tone } from '@/lib/types';
 import { ND, useReduceMotion } from '@/lib/useReduceMotion';
 
 const DW = 393;
@@ -166,9 +166,33 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
   );
 }
 
-function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count: number; rm: boolean }) {
+/**
+ * Captions follow the TONE that is playing (the user can reorder the escalation list); the card's look follows the
+ * snooze STAGE. Stage flourishes ("Five minutes already…", "one… two…", the snooze-3 meltdown line) only appear
+ * when the tone matches what they say; otherwise the tone's plain script is shown in the stage's styling.
+ */
+type CapKind = 'hey' | 'five' | 'counting' | 'meltdown' | 'plain';
+function captionKind(tone: Tone, stage: Stage): CapKind {
+  if (stage === 0 && tone === 'sweet') return 'hey';
+  if (stage === 1 && tone === 'sweet') return 'five';
+  if (stage === 2 && tone === 'firm') return 'counting';
+  if (stage === 3 && tone === 'angry') return 'meltdown';
+  return 'plain';
+}
+
+function Caption({ stage, tone, time, count, rm }: { stage: Stage; tone: Tone; time: string; count: number; rm: boolean }) {
   const chunk = { fontFamily: F.chunk, textAlign: 'center' as const };
-  if (stage === 0)
+  const kind = captionKind(tone, stage);
+  if (kind === 'plain') {
+    const col = ['#17102B', '#17102B', '#fff', '#000'][stage];
+    const style = stage === 3 ? { fontFamily: F.disp, fontSize: 24, lineHeight: 25, letterSpacing: 0.4, color: col, textAlign: 'center' as const } : [chunk, { fontSize: stage === 1 ? 20 : 22, lineHeight: stage === 2 ? 29 : 27, color: col }];
+    return (
+      <GlitchText offset={[1.5, 2.5, 3.5, 3][stage]} burst={[0, 1, 3, 5][stage]} interval={stage >= 2 ? 1200 : 1500} reduceMotion={rm} style={style}>
+        {stage === 3 ? TONE_SCRIPT[tone].toUpperCase() : TONE_SCRIPT[tone]}
+      </GlitchText>
+    );
+  }
+  if (kind === 'hey')
     return (
       <View style={{ alignItems: 'center' }}>
         <Text style={[chunk, { fontSize: 22, lineHeight: 28, color: C.ink }]}>Hey sweetie,</Text>
@@ -177,7 +201,7 @@ function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count
         </GlitchText>
       </View>
     );
-  if (stage === 1)
+  if (kind === 'five')
     return (
       <View style={{ alignItems: 'center' }}>
         <Text style={[chunk, { fontSize: 20, lineHeight: 27, color: C.ink }]}>Five minutes already…</Text>
@@ -186,7 +210,7 @@ function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count
         </GlitchText>
       </View>
     );
-  if (stage === 2)
+  if (kind === 'counting')
     return (
       <View style={{ alignItems: 'center' }}>
         <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -221,13 +245,13 @@ function nameTag3(label: string) {
   return label.length <= 4 ? `${L} (LOVES U ❤️)` : `${L} ❤️`;
 }
 
-function captionLabel(stage: Stage, time: string, count: number) {
-  return [
-    'Hey sweetie, time to get up.',
-    'Five minutes already… Come on, time to get up.',
-    "I said get UP. I'm counting… one… two…",
-    angryCaption(time, count),
-  ][stage];
+function captionLabel(tone: Tone, stage: Stage, time: string, count: number) {
+  const kind = captionKind(tone, stage);
+  if (kind === 'hey') return 'Hey sweetie, time to get up.';
+  if (kind === 'five') return 'Five minutes already… Come on, time to get up.';
+  if (kind === 'counting') return "I said get UP. I'm counting… one… two…";
+  if (kind === 'meltdown') return angryCaption(time, count);
+  return TONE_SCRIPT[tone];
 }
 
 function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage; comeback: Comeback; onSnooze: () => void; onDismiss: () => void; style?: ViewStyle }) {
@@ -363,7 +387,8 @@ export default function Ring() {
 
   // ---- audio: snooze count picks the take ----
   const player = useAudioPlayer(null);
-  const source = useMemo(() => (alarm ? sourceForTone(alarm, toneForStage(alarm, stage)) : null), [alarm, stage]);
+  const tone: Tone = alarm ? toneForStage(alarm, stage) : 'sweet';
+  const source = useMemo(() => (alarm ? sourceForTone(alarm, tone) : null), [alarm, tone]);
   useEffect(() => {
     if (!source || phase !== 'ringing') {
       player.pause();
@@ -575,10 +600,10 @@ export default function Ring() {
         <Animated.View
           style={[abs({ left: 20, top: stage === 3 ? 400 : 397, width: 353, height: stage === 3 ? 88 : 96, zIndex: 30 }), { transform: [{ rotate: `${capRot}deg` }, ...shakeT] } as object]}
           accessible
-          accessibilityLabel={captionLabel(stage, time, count)}
+          accessibilityLabel={captionLabel(tone, stage, time, count)}
         >
           <View style={[{ flex: 1, borderWidth: 2.5, borderColor: '#000', borderRadius: 20, backgroundColor: capBg, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 }, hardShadow(5, 5, '#000')]}>
-            <Caption stage={stage} time={time} count={count} rm={rm} />
+            <Caption stage={stage} tone={tone} time={time} count={count} rm={rm} />
           </View>
         </Animated.View>
 
