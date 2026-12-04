@@ -738,11 +738,15 @@ export default function Ring() {
           <View
             style={[
               { minWidth: stage < 3 ? 110 : 128, maxWidth: stage < 3 ? 118 : 134, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] },
-              { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, paddingHorizontal: 8, alignItems: 'center' },
+              { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, paddingHorizontal: stage < 3 ? 8 : 0, alignItems: 'center' },
               hardShadow(3, 3, C.ink),
             ]}
           >
-            <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
+            {/* Snooze 3, short names (≤4 chars): the full "NAME (LOVES U ❤️)" fits at 12pt with padding 1/0, so never ellipsize it. */}
+            <Text
+              {...(stage === 3 && label.length <= 4 ? {} : { numberOfLines: 1, ellipsizeMode: 'tail' as const, adjustsFontSizeToFit: true, minimumFontScale: 0.8 })}
+              style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}
+            >
               {stage < 3 ? `${label.toUpperCase()} 🔊` : nameTag3(label)}
             </Text>
           </View>
