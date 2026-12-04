@@ -104,6 +104,7 @@ export default function Onboarding() {
   const levelsRef = useRef<number[]>([]);
   const [liveLevels, setLiveLevels] = useState<number[]>([]);
   const wasRecording = useRef(false);
+  const lastDur = useRef(0); // last duration seen while recording (the recorder state resets to 0 once it has stopped)
   const finalizing = useRef(false);
   const preview = usePreview();
   const [sheet, setSheet] = useState(false);
@@ -140,9 +141,16 @@ export default function Onboarding() {
     }
   };
 
-  // Auto-stop at MAX_SEC (record({ forDuration })) → finalize.
   useEffect(() => {
-    if (recTone && wasRecording.current && !rs.isRecording) finalize(recTone, rs.durationMillis);
+    if (rs.isRecording && rs.durationMillis > 0) lastDur.current = rs.durationMillis;
+  }, [rs.isRecording, rs.durationMillis]);
+
+  // Auto-stop at MAX_SEC (record({ forDuration })) → finalize. durationMillis is already 0 by now, so use the last seen value.
+  useEffect(() => {
+    if (recTone && wasRecording.current && !rs.isRecording) {
+      const d = Math.max(rs.durationMillis, lastDur.current);
+      finalize(recTone, d >= MAX_SEC * 1000 - 500 ? MAX_SEC * 1000 : d);
+    }
     wasRecording.current = rs.isRecording;
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [rs.isRecording]);
@@ -159,6 +167,7 @@ export default function Onboarding() {
       await setAudioModeAsync({ allowsRecording: true, playsInSilentMode: true });
       await recorder.prepareToRecordAsync();
       levelsRef.current = [];
+      lastDur.current = 0;
       setLiveLevels([]);
       recorder.record({ forDuration: MAX_SEC });
       setRecTone(tone);
