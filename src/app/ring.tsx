@@ -100,7 +100,7 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
           <CursedClock level={1} size={94} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ right: 10, top: 202 }} deg={5}>
-          <Sticker text={'five more minutes\nhuh 🤨'} fontSize={14} />
+          <Sticker text={'snoozing again,\nhuh 🤨'} fontSize={14} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ left: 320, top: 272 }} deg={-20}>
           <Emoji ch="☝️" size={38} />
