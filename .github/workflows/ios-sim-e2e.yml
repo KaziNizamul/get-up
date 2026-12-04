@@ -1,0 +1,197 @@
+# iOS simulator E2E: unsigned Release simulator build + Maestro flows in .maestro/.
+# No signing, no EAS, no secrets, nothing published. Free on public repos.
+name: iOS simulator E2E (Maestro)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ios-sim-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # Shows the dev panel + "DEV: ring again now" in the Release build (src/lib/e2e.ts). Inlined at bundle time.
+  EXPO_PUBLIC_E2E: "1"
+  MAESTRO_VERSION: "2.13.0"
+  # Expo SDK 58 needs Xcode 26.4+.
+  XCODE_VERSION: "26.6"
+  CI: "true"
+  EXPO_NO_TELEMETRY: "1"
+
+jobs:
+  e2e:
+    name: Build sim app + run Maestro
+    runs-on: macos-26
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Select Xcode
+        run: |
+          if [ -d "/Applications/Xcode_${XCODE_VERSION}.app" ]; then
+            sudo xcode-select -s "/Applications/Xcode_${XCODE_VERSION}.app"
+          else
+            latest=$(find /Applications -maxdepth 1 -name 'Xcode_26*.app' | sort -V | tail -1)
+            echo "Xcode ${XCODE_VERSION} not found, using ${latest}"
+            sudo xcode-select -s "$latest"
+          fi
+          xcodebuild -version
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.34.6
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: pnpm install
+        run: pnpm install --frozen-lockfile
+
+      - name: Expo prebuild (iOS)
+        run: pnpm exec expo prebuild -p ios --no-install --clean
+
+      - name: Cache CocoaPods
+        uses: actions/cache@v4
+        with:
+          path: |
+            ios/Pods
+            ~/Library/Caches/CocoaPods
+          key: pods-${{ runner.os }}-xc${{ env.XCODE_VERSION }}-${{ hashFiles('pnpm-lock.yaml', 'app.json') }}
+
+      - name: pod install
+        working-directory: ios
+        run: pod install
+
+      - name: Find workspace and scheme
+        id: xc
+        run: |
+          ws=$(ls -d ios/*.xcworkspace | head -1)
+          # The app scheme is the shared scheme in the app project (prebuild names it after expo.name: GetUP).
+          scheme=$(basename "$(ls ios/*.xcodeproj/xcshareddata/xcschemes/*.xcscheme | head -1)" .xcscheme)
+          echo "workspace=$ws" >> "$GITHUB_OUTPUT"
+          echo "scheme=$scheme" >> "$GITHUB_OUTPUT"
+          echo "workspace=$ws scheme=$scheme"
+
+      - name: xcodebuild (Release, iphonesimulator, unsigned)
+        run: |
+          set +e
+          xcodebuild \
+            -workspace "${{ steps.xc.outputs.workspace }}" \
+            -scheme "${{ steps.xc.outputs.scheme }}" \
+            -configuration Release \
+            -sdk iphonesimulator \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build \
+            ARCHS=arm64 ONLY_ACTIVE_ARCH=YES \
+            CODE_SIGNING_ALLOWED=NO \
+            build > xcodebuild.log 2>&1
+          rc=$?
+          grep -E 'error:|\*\* BUILD' xcodebuild.log | head -100
+          if [ "$rc" -ne 0 ]; then tail -150 xcodebuild.log; fi
+          exit "$rc"
+
+      - name: Boot iPhone simulator
+        id: sim
+        run: |
+          xcrun simctl list devices available -j > devices.json
+          udid=$(python3 - <<'PY'
+          import json, re
+          d = json.load(open("devices.json"))["devices"]
+          best = None
+          for rt, devs in d.items():
+              m = re.search(r"iOS-(\d+)-(\d+)", rt)
+              if not m:
+                  continue
+              ver = (int(m.group(1)), int(m.group(2)))
+              for dev in devs:
+                  n = dev["name"]
+                  if re.fullmatch(r"iPhone (16|17)( Pro)?", n):
+                      score = (ver, n.startswith("iPhone 17"), "Pro" not in n)
+                      if best is None or score > best[0]:
+                          best = (score, dev["udid"], n, rt)
+          print(best[1])
+          PY
+          )
+          echo "udid=$udid" >> "$GITHUB_OUTPUT"
+          xcrun simctl list devices | grep "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+
+      - name: Install app on simulator
+        run: |
+          app=$(find build/Build/Products/Release-iphonesimulator -maxdepth 1 -name '*.app' | head -1)
+          echo "Installing $app"
+          /usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist"
+          xcrun simctl install "${{ steps.sim.outputs.udid }}" "$app"
+          xcrun simctl privacy "${{ steps.sim.outputs.udid }}" grant microphone app.getup.momscold || true
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Install Maestro ${{ env.MAESTRO_VERSION }}
+        run: |
+          curl -Ls "https://get.maestro.mobile.dev" | bash
+          echo "$HOME/.maestro/bin" >> "$GITHUB_PATH"
+          "$HOME/.maestro/bin/maestro" --version
+
+      - name: Start fallback screen recording
+        run: |
+          mkdir -p artifacts
+          nohup xcrun simctl io "${{ steps.sim.outputs.udid }}" recordVideo --codec=h264 --force artifacts/sim-screen.mp4 > artifacts/recordVideo.log 2>&1 &
+          echo $! > recordVideo.pid
+          sleep 3
+
+      - name: Maestro test
+        timeout-minutes: 30
+        run: |
+          maestro --device "${{ steps.sim.outputs.udid }}" test .maestro/00_full_run.yaml \
+            --format junit --output report.xml \
+            --test-output-dir artifacts \
+            --debug-output artifacts/debug
+
+      - name: Stop screen recording
+        if: always()
+        run: |
+          if [ -f recordVideo.pid ]; then
+            kill -INT "$(cat recordVideo.pid)" || true
+            sleep 5
+          fi
+          ls -la artifacts || true
+
+      - name: Collect logs and list artifacts
+        if: always()
+        run: |
+          mkdir -p artifacts/ci
+          cp xcodebuild.log artifacts/ci/ 2>/dev/null || true
+          cp -R ~/.maestro/tests artifacts/ci/maestro-tests 2>/dev/null || true
+          xcrun simctl spawn booted log show --last 15m --style compact --predicate 'process CONTAINS "GetUP" OR process CONTAINS "Get UP"' > artifacts/ci/app-syslog.txt 2>/dev/null || true
+          find artifacts \( -name '*.png' -o -name '*.mp4' -o -name '*.xml' -o -name '*.json' \) | sort
+
+      - name: Upload Maestro artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: maestro-artifacts
+          path: |
+            artifacts/**
+            report.xml
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: Upload simulator screen recording
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: sim-screen-recording
+          path: artifacts/sim-screen.mp4
+          if-no-files-found: warn
+          retention-days: 30
