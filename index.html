@@ -1,0 +1,46 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Get UP — Join the waitlist</title><link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 32 32%22%3E%3Crect width=%2232%22 height=%2232%22 rx=%227%22 fill=%22%23FF2E88%22/%3E%3Ctext x=%2216%22 y=%2223%22 font-family=%22Arial,sans-serif%22 font-size=%2220%22 font-weight=%22700%22 fill=%22white%22 text-anchor=%22middle%22%3EG%3C/text%3E%3C/svg%3E">
+<style>
+:root{--pink:#FF2E88;--ink:#1a1022}*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:linear-gradient(160deg,#fff 0%,#ffe3f0 100%);min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px}
+main{width:100%;max-width:440px;text-align:center}
+img.logo{width:96px;height:96px;border-radius:22px;box-shadow:0 8px 24px rgba(255,46,136,.3)}
+h1{font-size:3rem;margin:.4em 0 .2em;letter-spacing:-.02em}
+p.desc{font-size:1.05rem;line-height:1.5;margin:0 0 28px;color:#3b2f45}
+form{background:#fff;border-radius:18px;padding:22px;box-shadow:0 10px 30px rgba(26,16,34,.08);text-align:left}
+h2{margin:0 0 14px;font-size:1.25rem}
+label{display:block;font-size:.85rem;font-weight:600;margin:10px 0 4px}
+input{width:100%;padding:12px 14px;font-size:1rem;border:1.5px solid #e4d8e8;border-radius:10px}
+input:focus{outline:none;border-color:var(--pink)}
+.hp{position:absolute;left:-9999px}
+button{margin-top:16px;width:100%;padding:14px;font-size:1.05rem;font-weight:700;color:#fff;background:var(--pink);border:0;border-radius:12px;cursor:pointer}
+button:disabled{opacity:.6}
+.consent{font-size:.8rem;color:#6b5f74;margin:10px 0 0}
+.msg{margin-top:12px;font-size:.95rem;display:none}.msg.ok{display:block;color:#127a3a}.msg.err{display:block;color:#b3261e}
+@media(min-width:900px){h1{font-size:3.6rem}}
+</style></head><body><main>
+<h1>Get UP</h1>
+<p class="desc">Get UP is an iOS alarm app where a ringing screen with an 'I'm Up' button and snooze lets you dismiss alarms, with iMessage voice-note upload coming.</p>
+<form id="wl" action="https://formspree.io/f/mnpvayya" method="POST" novalidate>
+<h2>Join the waitlist</h2>
+<label for="email">Email</label><input id="email" name="email" type="email" required autocomplete="email" placeholder="you@example.com">
+<label for="first_name">First name <span style="font-weight:400">(optional)</span></label><input id="first_name" name="first_name" autocomplete="given-name">
+<div class="hp" aria-hidden="true"><label>Leave blank<input name="_gotcha" tabindex="-1" autocomplete="off"></label></div>
+<button type="submit">Join the waitlist</button>
+<p class="consent">We'll only email you about Get UP.</p>
+<div id="msg" class="msg" role="status"></div>
+</form></main>
+<script>
+// Single config value: form endpoint.
+const FORM_ENDPOINT = "https://formspree.io/f/mnpvayya";
+const f=document.getElementById('wl'),m=document.getElementById('msg'),b=f.querySelector('button');
+f.addEventListener('submit',async e=>{e.preventDefault();m.className='msg';
+const email=f.email.value.trim();
+if(!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email)){m.textContent='Please enter a valid email.';m.className='msg err';return}
+b.disabled=true;
+try{const r=await fetch(FORM_ENDPOINT,{method:'POST',headers:{'Content-Type':'application/json','Accept':'application/json'},body:JSON.stringify({email,first_name:f.first_name.value.trim(),_gotcha:f._gotcha.value})});
+let j={};try{j=await r.json()}catch(_){}
+if(!r.ok||j.ok===false){m.textContent=(j.errors&&j.errors.map(x=>x.message).join(' '))||'Something went wrong. Please try again.';m.className='msg err';return}f.reset();m.textContent="You're on the list. Thanks!";m.className='msg ok'}
+catch(_){m.textContent='Something went wrong. Please try again.';m.className='msg err'}
+finally{b.disabled=false}});
+</script></body></html>
