@@ -221,7 +221,7 @@ function Buttons({ stage, comeback, onSnooze, onDismiss, style }: { stage: Stage
   const base: ViewStyle = { height: 68, borderWidth: 2.5, borderColor: C.ink, borderRadius: 18, alignItems: 'center', justifyContent: 'center' };
   return (
     <View style={[abs({ left: 20, top: 708, width: 353, height: 68, flexDirection: 'row', gap: 12, zIndex: 45 }), style]}>
-      <Pressable onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint={`${SNOOZE_MINUTES} more minutes. ${SNOOZE_SUB[stage]}`} style={{ flex: 1 }}>
+      <Pressable onPress={onSnooze} accessibilityRole="button" accessibilityLabel="Snooze" accessibilityHint="Snoozes the alarm. It will ring again soon." style={{ flex: 1 }}>
         {({ pressed }) => (
           <View style={[base, { backgroundColor: '#fff' }, pressed ? { transform: [{ translateX: 2 }, { translateY: 2 }] } : hardShadow(3, 3)]}>
             <Text style={{ fontSize: 20, fontWeight: '800', color: C.ink, lineHeight: 22 }}>Snooze</Text>
