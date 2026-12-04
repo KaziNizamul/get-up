@@ -43,3 +43,10 @@ yarn-error.*
 # local export output (rebuildable)
 dist-ios/
 dist-web/
+
+# CI / E2E outputs and secrets
+/build/
+*.env*
+artifacts/
+report.xml
+*.mp4
