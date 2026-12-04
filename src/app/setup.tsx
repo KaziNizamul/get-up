@@ -91,8 +91,10 @@ export default function Setup() {
         </View>
 
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 10 }}>
-          <Text style={{ fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, color: C.ink }}>VOICE ESCALATION · {alarm.label.toUpperCase()}</Text>
-          <Text style={{ fontSize: 12, fontWeight: '600', opacity: 0.65, color: C.ink }}>hold &amp; drag ≡ to reorder</Text>
+          <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, color: C.ink }}>
+            VOICE ESCALATION · {alarm.label.toUpperCase()}
+          </Text>
+          <Text style={{ flexShrink: 0, marginLeft: 8, fontSize: 12, fontWeight: '600', opacity: 0.65, color: C.ink }}>hold &amp; drag ≡ to reorder</Text>
         </View>
         <EscalationList order={order} onChange={setOrder} who={alarm.who} reduceMotion={reduceMotion} />
       </ScrollView>

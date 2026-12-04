@@ -81,7 +81,11 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
           <CursedClock level={0} size={92} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ right: 12, top: 202 }} deg={6}>
-          <Sticker text={`${l} calling…\nfor real 📞`} bg={C.lime} fontSize={14} />
+          {l.length > 8 ? (
+            <Sticker text={`${l}\ncalling… for real 📞`} bg={C.lime} fontSize={12} style={{ maxWidth: 140 }} />
+          ) : (
+            <Sticker text={`${l} calling…\nfor real 📞`} bg={C.lime} fontSize={14} />
+          )}
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ left: 318, top: 270 }} deg={10}>
           <Emoji ch="✨" size={32} />
@@ -206,6 +210,13 @@ function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count
       </View>
     </View>
   );
+}
+
+/** Snooze 3 name tag. Only ~140 pt fit between the two side stickers, so long labels drop "(LOVES U)" and then the heart. */
+function nameTag3(label: string) {
+  const L = label.toUpperCase();
+  if (L.length <= 5) return `${L} (LOVES U ❤️)`;
+  return L.length <= 11 ? `${L} ❤️` : L;
 }
 
 function captionLabel(stage: Stage, time: string, count: number) {
@@ -543,18 +554,19 @@ export default function Ring() {
           </Animated.View>
         )}
 
-        {/* name tag */}
-        <View
-          style={[
-            abs({ left: acx - (stage < 3 ? 55 : 64), top: acy + 64, width: stage < 3 ? 110 : 128, zIndex: 22, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] }),
-            { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, alignItems: 'center' },
-            hardShadow(3, 3, C.ink),
-          ]}
-          pointerEvents="none"
-        >
-          <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
-            {stage < 3 ? `${label.toUpperCase()} 🔊` : `${label.toUpperCase()} (LOVES U ❤️)`}
-          </Text>
+        {/* name tag: same size as the design for short names, grows for long custom labels (140 max on snooze 3, between the side stickers) */}
+        <View style={abs({ left: 0, width: DW, top: acy + 64, zIndex: 22, alignItems: 'center' })} pointerEvents="none">
+          <View
+            style={[
+              { minWidth: stage < 3 ? 110 : 128, maxWidth: stage < 3 ? 300 : 140, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] },
+              { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, paddingHorizontal: 8, alignItems: 'center' },
+              hardShadow(3, 3, C.ink),
+            ]}
+          >
+            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
+              {stage < 3 ? `${label.toUpperCase()} 🔊` : nameTag3(label)}
+            </Text>
+          </View>
         </View>
 
         {/* caption card */}
