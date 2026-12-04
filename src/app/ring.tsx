@@ -252,9 +252,21 @@ function tag3Size(label: string) {
   return Math.min(12, Math.floor(((12 * 126) / (w + 90.25)) * 2) / 2);
 }
 
+/**
+ * Labels that already carry the sentiment get no suffix (Designer, QA #17): one containing "LOVES U" (any case) or
+ * ending in an emoji, e.g. a guardian literally named "Dad (loves u ❤️)". Shown as-is, with the normal truncation.
+ */
+const AS_IS = (label: string) => /loves u/i.test(label) || /\p{Extended_Pictographic}\uFE0F?\)?\s*$/u.test(label);
+
 function nameTag3(label: string) {
   const L = label.toUpperCase();
-  return label.length <= 4 ? `${L} (LOVES U ❤️)` : `${L} ❤️`;
+  if (AS_IS(label)) return L;
+  return tag3Full(label) ? `${L} (LOVES U ❤️)` : `${L} ❤️`;
+}
+
+/** Snooze 3 tag gets the full "(LOVES U ❤️)" suffix: short names (4 chars or fewer) not shown as-is. */
+function tag3Full(label: string) {
+  return label.length <= 4 && !AS_IS(label);
 }
 
 function captionLabel(tone: Tone, stage: Stage, time: string, count: number) {
@@ -763,7 +775,7 @@ export default function Ring() {
               ellipsizeMode="tail"
               adjustsFontSizeToFit
               minimumFontScale={stage === 3 ? 0.7 : 0.8}
-              style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : stage === 3 && label.length <= 4 ? tag3Size(label) : 12, color: '#fff' }}
+              style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : stage === 3 && tag3Full(label) ? tag3Size(label) : 12, color: '#fff' }}
             >
               {stage < 3 ? `${label.toUpperCase()} 🔊` : nameTag3(label)}
             </Text>
