@@ -70,8 +70,8 @@ export default function Setup() {
       <ScrollView contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 24 }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
           <Text style={{ fontFamily: F.chunk, fontSize: 30, lineHeight: 36, letterSpacing: -0.5, color: C.ink }}>Wake me up, </Text>
-          <View style={{ backgroundColor: C.pink, borderWidth: 2.5, borderColor: C.ink, borderRadius: 8, paddingHorizontal: 7, transform: [{ rotate: '-2deg' }] }}>
-            <Text style={{ fontFamily: F.chunk, fontSize: 30, lineHeight: 36, letterSpacing: -0.5, color: C.ink }}>{alarm.label.toLowerCase()}</Text>
+          <View style={{ maxWidth: 333, backgroundColor: C.pink, borderWidth: 2.5, borderColor: C.ink, borderRadius: 8, paddingHorizontal: 7, transform: [{ rotate: '-2deg' }] }}>
+            <Text numberOfLines={1} style={{ fontFamily: F.chunk, fontSize: 30, lineHeight: 36, letterSpacing: -0.5, color: C.ink }}>{alarm.label.toLowerCase()}</Text>
           </View>
         </View>
 
@@ -90,11 +90,11 @@ export default function Setup() {
           <Emoji ch="📵" size={30} style={{ transform: [{ rotate: '10deg' }] }} />
         </View>
 
-        <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 10 }}>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', rowGap: 2, justifyContent: 'space-between', alignItems: 'baseline', marginTop: 24, marginBottom: 10 }}>
           <Text numberOfLines={1} style={{ flexShrink: 1, fontSize: 12.5, fontWeight: '800', letterSpacing: 0.8, color: C.ink }}>
             VOICE ESCALATION · {alarm.label.toUpperCase()}
           </Text>
-          <Text style={{ flexShrink: 0, marginLeft: 8, fontSize: 12, fontWeight: '600', opacity: 0.65, color: C.ink }}>hold &amp; drag ≡ to reorder</Text>
+          <Text style={{ marginLeft: 'auto', fontSize: 12, fontWeight: '600', opacity: 0.65, color: C.ink }}>hold &amp; drag ≡ to reorder</Text>
         </View>
         <EscalationList order={order} onChange={setOrder} who={alarm.who} reduceMotion={reduceMotion} />
       </ScrollView>

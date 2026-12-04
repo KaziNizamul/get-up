@@ -65,7 +65,7 @@ function AvatarChip({ who, label, selected, onPress }: { who: PickerWho; label: 
           </View>
         )}
       </View>
-      <Text numberOfLines={1} style={{ fontSize: 12, fontWeight: selected ? '800' : '600', letterSpacing: 0.2, color: C.ink }}>
+      <Text numberOfLines={1} ellipsizeMode="tail" style={{ fontSize: 12, fontWeight: selected ? '800' : '600', letterSpacing: 0.2, color: C.ink }}>
         {label}
       </Text>
     </Pressable>

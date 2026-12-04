@@ -72,6 +72,13 @@ function Wob({ children, style, deg, stage, wobble }: { children: ReactNode; sty
   );
 }
 
+/** Stage 0 "calling" sticker. Short first names keep the 2-line design; long ones go 3 lines so the sticker never grows over the avatar ring. */
+function callerText(l: string) {
+  const first = l.split(' ')[0];
+  if (first.length <= 3) return `${l} calling…\nfor real 📞`;
+  return `${first.length > 11 ? `${first.slice(0, 11)}…` : first}\ncalling…\nfor real 📞`;
+}
+
 function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: string; wobble: Animated.Value; shake: Animated.Value }) {
   const l = label.toLowerCase();
   if (stage === 0)
@@ -81,11 +88,7 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
           <CursedClock level={0} size={92} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ right: 12, top: 202 }} deg={6}>
-          {l.length > 8 ? (
-            <Sticker text={`${l}\ncalling… for real 📞`} bg={C.lime} fontSize={12} style={{ maxWidth: 140 }} />
-          ) : (
-            <Sticker text={`${l} calling…\nfor real 📞`} bg={C.lime} fontSize={14} />
-          )}
+          <Sticker text={callerText(l)} bg={C.lime} fontSize={14} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ left: 318, top: 270 }} deg={10}>
           <Emoji ch="✨" size={32} />
@@ -137,7 +140,7 @@ function StageStickers({ stage, label, wobble, shake }: { stage: Stage; label: s
           <Sticker text="one… two…" bg={C.hazard} borderColor="#000" fontSize={16} />
         </Wob>
         <Wob stage={stage} wobble={wobble} style={{ left: 8, top: 346 }} deg={-5}>
-          <Sticker text={`${l}.exe 74% ▓▓▓░`} fontSize={11} />
+          <Sticker text="they.exe 74% ▓▓▓░" fontSize={11} />
         </Wob>
       </>
     );
@@ -212,11 +215,10 @@ function Caption({ stage, time, count, rm }: { stage: Stage; time: string; count
   );
 }
 
-/** Snooze 3 name tag. Only ~140 pt fit between the two side stickers, so long labels drop "(LOVES U)" and then the heart. */
+/** Snooze 3 name tag: "(LOVES U ❤️)" only fits short names (4 chars or fewer); longer names get just the heart. */
 function nameTag3(label: string) {
   const L = label.toUpperCase();
-  if (L.length <= 5) return `${L} (LOVES U ❤️)`;
-  return L.length <= 11 ? `${L} ❤️` : L;
+  return label.length <= 4 ? `${L} (LOVES U ❤️)` : `${L} ❤️`;
 }
 
 function captionLabel(stage: Stage, time: string, count: number) {
@@ -554,16 +556,16 @@ export default function Ring() {
           </Animated.View>
         )}
 
-        {/* name tag: same size as the design for short names, grows for long custom labels (140 max on snooze 3, between the side stickers) */}
+        {/* name tag: design size for short names; long custom labels grow only to 118 (134 on snooze 3) so they stay clear of the stickers, then truncate */}
         <View style={abs({ left: 0, width: DW, top: acy + 64, zIndex: 22, alignItems: 'center' })} pointerEvents="none">
           <View
             style={[
-              { minWidth: stage < 3 ? 110 : 128, maxWidth: stage < 3 ? 300 : 140, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] },
+              { minWidth: stage < 3 ? 110 : 128, maxWidth: stage < 3 ? 118 : 134, transform: [{ rotate: `${[-2, 2, -2, 3][stage]}deg` }] },
               { backgroundColor: '#000', borderWidth: 3, borderColor: '#fff', borderRadius: 12, paddingVertical: 1, paddingHorizontal: 8, alignItems: 'center' },
               hardShadow(3, 3, C.ink),
             ]}
           >
-            <Text numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
+            <Text numberOfLines={1} ellipsizeMode="tail" adjustsFontSizeToFit minimumFontScale={0.8} style={{ fontFamily: F.chunk, fontSize: stage < 3 ? 13 : 12, color: '#fff' }}>
               {stage < 3 ? `${label.toUpperCase()} 🔊` : nameTag3(label)}
             </Text>
           </View>
